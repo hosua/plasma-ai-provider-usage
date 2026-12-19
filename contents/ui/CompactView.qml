@@ -61,7 +61,7 @@ Item {
     readonly property bool ocMonthly: root.opencode.hasMonthly
         && Plasmoid.configuration.opencodeShowMonthly !== false
     readonly property real ocOpacity: root.opencode.isStale ? 0.6 : 1.0
-    readonly property string ocIcon: Qt.resolvedUrl((Plasmoid.configuration.opencodePanelIcon || "opencode") === "tile"
+    readonly property string ocIcon: Qt.resolvedUrl((Plasmoid.configuration.panelIcon || "claude") === "tile"
         ? "../icons/opencode-tile.svg" : "../icons/opencode.svg").toString()
 
     // Primary-provider-only mode: when enabled, show the selected primary
@@ -70,8 +70,8 @@ Item {
     // show, the other provider stays visible instead of leaving the panel empty.
     readonly property bool primaryProviderOnly: Plasmoid.configuration.primaryProviderOnly === true
     readonly property bool primaryIsClaude: (Plasmoid.configuration.primaryProvider || "claude") !== "opencode"
-    readonly property bool claudePanelContent: root.claudeShown
-        && (Plasmoid.configuration.showIcon !== false || root.showUsageStats)
+    readonly property bool claudePanelContent: (root.claudeIconShown && Plasmoid.configuration.showIcon !== false)
+        || (root.claudeShown && root.showUsageStats)
     readonly property bool opencodePanelContent: (root.opencodeIconShown && Plasmoid.configuration.showIcon !== false)
         || root.opencodeUsageShown
     readonly property bool hideOpencodeForPrimary: primaryProviderOnly && primaryIsClaude && claudePanelContent
@@ -174,9 +174,24 @@ Item {
         columnSpacing: Kirigami.Units.smallSpacing
         rowSpacing: Kirigami.Units.smallSpacing / 2
 
+        // Generic widget icon whenever no provider draws anything in the panel
+        Item {
+            visible: root.noPanelProvider
+            Layout.preferredWidth: compact.effectiveIconSize
+            Layout.preferredHeight: compact.effectiveIconSize
+
+            Image {
+                anchors.fill: parent
+                source: Qt.resolvedUrl("../icons/claude-usage-widget.svg")
+                sourceSize: Qt.size(parent.width * Screen.devicePixelRatio, parent.height * Screen.devicePixelRatio)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+            }
+        }
+
         // Claude icon with error/update indicator
         Item {
-            visible: root.claudeShown && compact.claudeAllowed && Plasmoid.configuration.showIcon !== false
+            visible: root.claudeIconShown && compact.claudeAllowed && Plasmoid.configuration.showIcon !== false
             Layout.preferredWidth: compact.effectiveIconSize
             Layout.preferredHeight: compact.effectiveIconSize
             Layout.rightMargin: Kirigami.Units.smallSpacing
@@ -208,16 +223,24 @@ Item {
 
         // Error state (non-token errors)
         PlasmaComponents.Label {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
             text: "⚠"
             font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
+            color: Kirigami.Theme.negativeTextColor
+        }
+
+        // Re-login required without cached usage: icon + error only, no 0% meters.
+        PlasmaComponents.Label {
+            visible: root.claudeReLoginOnly && compact.claudeAllowed && root.showUsageStats
+            text: "⚠ " + i18n.tr("Re-login required")
+            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
             color: Kirigami.Theme.negativeTextColor
         }
 
         // === TEXT STYLE ===
 
         Rectangle {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             Layout.preferredWidth: compact.dotSize
             Layout.preferredHeight: compact.dotSize
             radius: compact.dotSize / 2
@@ -226,7 +249,7 @@ Item {
         }
 
         PlasmaComponents.Label {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             text: Math.round(root.shown(root.sessionUsagePercent)) + "%"
             font.pixelSize: compact.textFontSize
             font.bold: true
@@ -235,14 +258,14 @@ Item {
         }
 
         PlasmaComponents.Label {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && !root.isVerticalLayout && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && !root.isVerticalLayout && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             text: "|"
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.25 : root.isStale ? 0.35 : 0.5
             font.pixelSize: compact.textFontSize
         }
 
         Rectangle {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.preferredWidth: compact.dotSize
             Layout.preferredHeight: compact.dotSize
             radius: compact.dotSize / 2
@@ -251,7 +274,7 @@ Item {
         }
 
         PlasmaComponents.Label {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             text: Math.round(root.shown(root.weeklyUsagePercent)) + "%"
             font.pixelSize: compact.textFontSize
             font.bold: true
@@ -262,7 +285,7 @@ Item {
         Repeater {
             model: root.modelLimits
             delegate: Row {
-                visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
+                visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 spacing: Kirigami.Units.smallSpacing
 
                 PlasmaComponents.Label {
@@ -292,7 +315,7 @@ Item {
         // In the vertical layout the label sits above the number, as Session's
         // and Weekly's dots do, so the meter keeps to a vertical panel's width
         Grid {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && root.dailyTarget !== null && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && root.dailyTarget !== null && root.metricsVisible
             columns: root.isVerticalLayout ? 1 : 3
             columnSpacing: Kirigami.Units.smallSpacing
             rowSpacing: Kirigami.Units.smallSpacing / 2
@@ -326,7 +349,7 @@ Item {
         // === BAR STYLE ===
 
         Item {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
             Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -372,7 +395,7 @@ Item {
         }
 
         Item {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
             Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -420,7 +443,7 @@ Item {
         Repeater {
             model: root.modelLimits
             delegate: Item {
-                visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
+                visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 Layout.preferredWidth: compact.barWidth
                 Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
                 opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -467,7 +490,7 @@ Item {
         }
 
         Item {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && root.dailyTarget !== null && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && root.dailyTarget !== null && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
             Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -518,7 +541,7 @@ Item {
         // === SEGMENTS STYLE ===
 
         SegmentMeter {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
             percent: root.shown(root.sessionUsagePercent)
             litColor: root.getUsageColor(root.sessionUsagePercent, root.useTimeAware ? root.sessionTimePct : undefined, root.sessionSeverity)
@@ -530,7 +553,7 @@ Item {
         }
 
         SegmentMeter {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.leftMargin: !root.isVerticalLayout && Plasmoid.configuration.showSession !== false ? Kirigami.Units.smallSpacing : 0
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
             percent: root.shown(root.weeklyUsagePercent)
@@ -545,7 +568,7 @@ Item {
         Repeater {
             model: root.modelLimits
             delegate: SegmentMeter {
-                visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
+                visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 Layout.leftMargin: !root.isVerticalLayout && (Plasmoid.configuration.showSession !== false
                     || Plasmoid.configuration.showWeekly !== false || compact.modelShownBefore(index))
                     ? Kirigami.Units.smallSpacing : 0
@@ -561,7 +584,7 @@ Item {
         }
 
         SegmentMeter {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && root.dailyTarget !== null && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && root.dailyTarget !== null && root.metricsVisible
             Layout.leftMargin: !root.isVerticalLayout && compact.meterShownBeforeToday ? Kirigami.Units.smallSpacing : 0
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
             percent: root.dailyTargetShown
@@ -579,7 +602,7 @@ Item {
         // === RING STYLE ===
 
         UsageRing {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "ring" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "ring" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             Layout.preferredWidth: compact.ringSize
             Layout.preferredHeight: compact.ringSize
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -598,7 +621,7 @@ Item {
         }
 
         UsageRing {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "ring" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "ring" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.preferredWidth: compact.ringSize
             Layout.preferredHeight: compact.ringSize
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -619,7 +642,7 @@ Item {
         Repeater {
             model: root.modelLimits
             delegate: UsageRing {
-                visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "ring" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
+                visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "ring" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 Layout.preferredWidth: compact.ringSize
                 Layout.preferredHeight: compact.ringSize
                 opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -638,7 +661,7 @@ Item {
         }
 
         UsageRing {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "ring" && root.dailyTarget !== null && root.metricsVisible
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "ring" && root.dailyTarget !== null && root.metricsVisible
             Layout.preferredWidth: compact.ringSize
             Layout.preferredHeight: compact.ringSize
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -983,7 +1006,7 @@ Item {
 
         // Error text (non-token errors only)
         PlasmaComponents.Label {
-            visible: root.claudeShown && compact.claudeAllowed && root.showUsageStats && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
+            visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
             text: root.errorMsg
             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
             color: Kirigami.Theme.negativeTextColor

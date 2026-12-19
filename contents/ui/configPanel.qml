@@ -19,6 +19,9 @@ KCM.SimpleKCM {
     property bool cfg_showSession
     property bool cfg_showWeekly
     property string cfg_showModelLimits
+    property bool cfg_opencodeShowRolling
+    property bool cfg_opencodeShowWeekly
+    property bool cfg_opencodeShowMonthly
     property string cfg_panelLayout
     property bool cfg_primaryProviderOnly
     property string cfg_primaryProvider
@@ -82,8 +85,17 @@ KCM.SimpleKCM {
             }
         }
 
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: tr("Panel meters")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: tr("Claude")
+        }
+
         QQC2.CheckBox {
-            Kirigami.FormData.label: tr("Show in panel:")
             text: tr("Session (5hr)")
             checked: cfg_showSession
             onCheckedChanged: cfg_showSession = checked
@@ -113,6 +125,34 @@ KCM.SimpleKCM {
             opacity: 0.6
         }
 
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: tr("OpenCode")
+        }
+
+        QQC2.CheckBox {
+            text: tr("Rolling (5h)")
+            checked: cfg_opencodeShowRolling
+            onCheckedChanged: cfg_opencodeShowRolling = checked
+        }
+
+        QQC2.CheckBox {
+            text: tr("Weekly")
+            checked: cfg_opencodeShowWeekly
+            onCheckedChanged: cfg_opencodeShowWeekly = checked
+        }
+
+        QQC2.CheckBox {
+            text: tr("Monthly")
+            checked: cfg_opencodeShowMonthly
+            onCheckedChanged: cfg_opencodeShowMonthly = checked
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: tr("Panel layout")
+        }
+
         QQC2.ComboBox {
             Kirigami.FormData.label: tr("Layout:")
             model: [tr("Horizontal"), tr("Vertical")]
@@ -121,7 +161,6 @@ KCM.SimpleKCM {
         }
 
         QQC2.CheckBox {
-            Kirigami.FormData.label: tr("Show in panel:")
             text: tr("Show only the primary provider (others on hover)")
             checked: cfg_primaryProviderOnly
             onCheckedChanged: cfg_primaryProviderOnly = checked
@@ -235,7 +274,7 @@ KCM.SimpleKCM {
 
         QQC2.ComboBox {
             Kirigami.FormData.label: tr("Panel icon:")
-            model: ["Claude", "Tile"]
+            model: [tr("Claude"), tr("Tile")]
             currentIndex: (cfg_panelIcon || "claude") === "tile" ? 1 : 0
             onActivated: function(index) { cfg_panelIcon = index === 1 ? "tile" : "claude" }
             // also picks the logo shown inside the rings in the logo modes

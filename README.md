@@ -19,8 +19,9 @@ A KDE Plasma 6 widget that displays your AI provider usage statistics (Claude Co
 - **Update Checker**: Orange dot on panel icon when a new Claude Code version is available
 - **Claude Service Status**: A status dot in the popup header (green when operational), plus a card in the popup and a red dot on the panel icon while Claude Code or the Claude API is degraded or down on [status.claude.com](https://status.claude.com) (can be turned off)
 - **Widget Update Notice**: Green badge in the popup when a newer version of the widget is on the KDE Store, opening "Get New Widgets"
-- **Process Visibility**: Hide widget or usage when Claude is not running
-- **Configurable Refresh**: Default 5 min polling (adjustable in settings)
+- **Process Visibility**: Per-provider visibility when its process is not running (`always`, hide usage and keep the icon, or fully hide)
+- **Configurable Refresh**: One shared interval (default 5 min) drives Claude Code, OpenCode and their token stats; **Refresh** refreshes all providers
+- **No usage, no clutter**: A provider that is not installed, signed out, has no subscription/plan or has no data shows nothing at all (no icon, percentages or error text). If no provider has usage, the panel shows the widget's generic icon and the popup shows a short neutral message
 - **Smart Rate Limit Handling**: Backs off (15/30/60 min) when the usage is rate limited, keeping the last data on screen
 - **Local Cache**: Remembers last data on restart (up to 24h)
 - **Stale Detection**: Widget dims when data is outdated
@@ -29,7 +30,7 @@ A KDE Plasma 6 widget that displays your AI provider usage statistics (Claude Co
 - **Custom Usage Endpoint**: Optional proxy/gateway with custom base URL and API key
 - **Proxy Support**: Optional HTTP or HTTPS proxy for the usage (SOCKS5 for the widget's other requests) (Account tab)
 - **Multiple Accounts**: Point a widget at another Claude config folder
-- **OpenCode Go (optional second provider)**: Shows OpenCode Go rolling (5h), weekly and monthly limits (plus budgets and a Usage page link) next to Claude's meters, each provider with its own icon. Needs the OpenCode CLI signed in to OpenCode Console with an OpenCode Go plan; enabled and configured on its own OpenCode tab, and hidden when not configured so Claude-only users see no change
+- **OpenCode Go (optional second provider)**: Shows OpenCode Go rolling (5h), weekly and monthly limits (plus budgets and a Usage page link) next to Claude's meters, each provider with its own icon. Needs the OpenCode CLI signed in to OpenCode Console with an OpenCode Go plan; it shares the global refresh interval, panel icon, notifications and process-visibility settings, and is hidden completely when it has no usage
 - **Configurable Background Opacity**: Adjustable transparency for desktop placement
 - **15 Languages**: EN, HU, DE, FR, ES, IT, PT, RU, PL, NL, TR, JA, KO, ZH-CN, ZH-TW
 - **No Dependencies**: Pure QML and a small shell script, no Python required
@@ -75,13 +76,14 @@ kpackagetool6 -t Plasma/Applet -i .
 
 Right-click the widget and select **Configure...** to open the settings. They are grouped into tabs:
 
-- **General**: language, refresh interval, notifications, update checks, service status, colors, visibility when Claude is not running
-- **Panel**: style, what to show, layout, primary-provider-only mode (show only Claude or only OpenCode in the panel and reveal the other provider on hover or while the popup is open; falls back to the shown provider if the primary is unavailable), metrics size, margin, ring center and logo size, window labels, icon
+- **General**: language, global refresh interval, notifications, update checks, service status, colors, visibility when a provider is not running
+- **Panel**: style, per-meter checkboxes grouped by provider (**Claude**: Session, Weekly and the model-limit checkboxes; **OpenCode**: Rolling (5h), Weekly, Monthly), layout, primary-provider-only mode (show only Claude or only OpenCode in the panel and reveal the other provider on hover or while the popup is open; falls back to a provider with usage if the primary has none or is process-hidden), metrics size, margin, ring center and logo size, window labels, shared panel icon
 - **Popup**: card or classic style, scrolling, desktop background opacity, card order, quick links
 - **Account**: Claude config folder, custom usage endpoint, proxy
-- **OpenCode**: enable the OpenCode Go provider, its refresh interval (30 s or more, default 60 s), rolling/weekly/monthly visibility, panel icon, notifications, visibility when OpenCode is not running, and the detected sign-in/workspace/CLI state
 
-The refresh interval is at least 3 minutes when the usage comes from Claude Code: every refresh starts Claude Code for a few seconds. While no Claude Code process is running, only your other devices can change the usage, so the widget then refreshes every 30 minutes at most; it fetches at once when Claude Code starts, and **Refresh** always does.
+The refresh interval applies to every provider: Claude Code, OpenCode and their token stats all use the same setting (no per-provider interval). **Refresh** refreshes every provider. The interval is at least 3 minutes when the usage comes from Claude Code: every refresh starts Claude Code for a few seconds. While no Claude Code process is running, only your other devices can change the usage, so Claude's polling then runs every 30 minutes at most; it fetches at once when Claude Code starts. OpenCode uses the shared interval directly, with its own back-off only ever making retries slower when it has no CLI or is signed out/no plan.
+
+A provider whose usage is still loading or pending counts as shown so startup keeps the previous loading appearance; the neutral message only appears once every provider has settled. A provider with no usage (not installed, signed out, no subscription/plan or no data) shows nothing at all: no icon, no percentages and no error text in the panel, and no card/section/tooltip line in the popup. This applies to Claude too. If no provider has usage, the panel shows the widget's generic icon and the popup shows "No provider with usage found. Sign in to Claude Code or OpenCode." Real errors for a provider that has usage (cached data with a network error, rate limit, unsafe/too-old Claude Code, or Claude's re-login-required state, which means the account did have a subscription) are still shown.
 
 ### Claude Config Folder (optional)
 
@@ -118,7 +120,7 @@ Claude Code takes an HTTP or HTTPS proxy, so an `http://` or `https://` value is
 
 ### Primary-provider-only panel (optional)
 
-On the **Panel** tab, turn on **Show only the primary provider (others on hover)** and choose the **Primary provider** (Claude or OpenCode). While enabled and both providers are shown, only the primary provider's panel group is displayed; the other provider's icon and meters (including Claude's model and Today meters when Claude is not primary) appear while the pointer is over the widget, and stay visible while the popup is expanded. A 300 ms leave delay keeps the panel from flickering when its width changes. If the selected primary provider is not shown (not configured or process-hidden), the other shown provider stays visible so the panel never goes empty. The tooltip and popup still show all shown providers.
+On the **Panel** tab, turn on **Show only the primary provider (others on hover)** and choose the **Primary provider** (Claude or OpenCode). While enabled and both providers are shown, only the primary provider's panel group is displayed; the other provider's icon and meters (including Claude's model and Today meters when Claude is not primary) appear while the pointer is over the widget, and stay visible while the popup is expanded. A 300 ms leave delay keeps the panel from flickering when its width changes. If the selected primary provider is not shown (no usage or process-hidden), the other shown provider stays visible so the panel is not empty; if no provider has usage, the panel shows the generic widget icon. The tooltip and popup still show all shown providers.
 
 ## How It Works
 
@@ -155,25 +157,25 @@ The custom usage endpoint still uses the older shape (`GET <base URL>/api/oauth/
 
 ### OpenCode Go (optional)
 
-The widget can show OpenCode Go usage next to Claude's numbers, with its own OpenCode icon (and its own ring logo in the logo ring modes). It is off the Claude-only path: OpenCode is only shown when it is enabled, its CLI is found and signed in. When Claude is not configured (no CLI or signed out, and no custom base URL) but OpenCode is configured and enabled, Claude's meters and error messages are hidden; if no provider is configured the widget keeps Claude's usual behaviour.
+The widget can show OpenCode Go usage next to Claude's numbers, with its own OpenCode icon (and its own ring logo in the logo ring modes). There is no separate OpenCode settings tab or enable switch: OpenCode is shown only when it actually has usage (its CLI is found, signed in and returns limits), and uses the shared refresh interval, shared panel icon (Claude → `opencode.svg`, Tile → `opencode-tile.svg`), notifications and process-visibility settings. Old saved `opencode*` settings are ignored.
 
 It needs the [OpenCode](https://opencode.ai) CLI installed and signed in to OpenCode Console with an **OpenCode Go** plan. `contents/scripts/opencode_usage.sh` asks the CLI itself: `opencode api experimental.usage.limits` for the usage limits and `opencode stats --json --days 0 --models` for today's per-model tokens (both under `timeout 30`, from the runtime folder, never reading OpenCode's auth or credential files). The usage response gives the workspace name and usage page URL, the rolling (5-hour), weekly and monthly Go limits, and any USD budgets.
 
 What it shows:
 
-- **Panel**: a separator gap, the OpenCode icon (follows "Show icon", "Icon size" and the OpenCode panel icon setting), then rolling, weekly and monthly meters in the same style as Claude's (ring, text, bar or segments; vertical layouts included). Each meter's show toggle is on the OpenCode tab.
+- **Panel**: a separator gap, the OpenCode icon (follows "Show icon", "Icon size" and the shared panel icon setting), then rolling, weekly and monthly meters in the same style as Claude's (ring, text, bar or segments; vertical layouts included). Their show checkboxes are in the OpenCode group on the Panel tab and also control the tooltip and popup rows.
 - **Popup**: an OpenCode Go card (card style) or section (classic style) with the icon, workspace name, Rolling (5h)/Weekly/Monthly rows and reset countdowns, a **Limited** note when a limit is limited, USD budget rows when present, and a **Usage page** button that opens the workspace's usage page. The card style uses the same compact `ModelRow` as the Claude Code card.
 - **Tooltip**: appends `OpenCode: 5h X% · Weekly Y% · Monthly Z%` (with reset countdowns); the heading is always "AI Usage".
 
-Settings live on the **OpenCode** tab: enable/disable, refresh interval in seconds (at least 30, default 60), show rolling/weekly/monthly, OpenCode panel icon (OpenCode or Tile), threshold/reset notifications, and visibility when OpenCode is not running (`always`, `hide_usage` or `fully_hidden`). The tab also shows the detected state (CLI path, signed-in/out, workspace). Notifications use the same thresholds as Claude's (`[50,80,95]` for rolling and budgets, `[95]` for weekly/monthly), fire only while OpenCode usage is shown, and can be turned off separately.
+OpenCode shares the General tab's refresh interval and notifications: notifications use the same thresholds as Claude's (`[50,80,95]` for rolling and budgets, `[95]` for weekly/monthly), fire only while OpenCode usage is shown, and are controlled by the shared "Notifications" checkbox. Rolling (5h), Weekly and Monthly visibility are controlled by the OpenCode group of checkboxes on the **Panel** tab, which affect the panel, tooltip and popup rows.
 
-Visibility modes: `always` shows OpenCode when configured; `hide_usage` keeps the OpenCode icon in the panel and hides its meters while OpenCode is not running; `fully_hidden` hides the OpenCode group then, and hides the whole widget while no other provider is shown. OpenCode's process check counts an interactive `opencode` process or the desktop app (`ai.opencode`), not the permanent background service (`opencode serve --service`), `opencode api`, or acp/service helpers.
+Process visibility (`always`, `hide_usage`, `fully_hidden`) is also shared and applied per provider: Claude checks Claude processes as before, OpenCode checks its own process/desktop app with its own `opencodeProcessChecker`. In `hide_usage` a provider with usage keeps its icon in the panel and hides only its meters while its process is not running; in `fully_hidden` its group is hidden then, and the whole widget is hidden while a provider has usage but none is shown. OpenCode's process check counts an interactive `opencode` process or the desktop app (`ai.opencode`), not the permanent background service (`opencode serve --service`), `opencode api`, or acp/service helpers.
 
-Back-off for Claude-only users: the first OpenCode check does the full lookup. If the CLI is missing (`NOCLI`), the widget re-checks every 10 minutes with a quick lookup that skips the login shell (`opencode_usage.sh poll-quick`) and stops running the OpenCode process checker; Refresh, changing the OpenCode settings or enabling it asks for a full check again. After `signedout` or `nogo`, it re-checks every 5 minutes. OpenCode is hidden until its CLI is found and its state is `ok`.
+Back-off: the first OpenCode check does the full lookup. If the CLI is missing (`NOCLI`), the widget re-checks every 10 minutes (or the shared refresh interval if slower) with a quick lookup that skips the login shell (`opencode_usage.sh poll-quick`; every 6th back-off poll does a full login-shell lookup) and stops running the OpenCode process checker; **Refresh** or changing the refresh interval asks for a full check again. After `signedout` or `nogo`, it re-checks every 5 minutes (or the shared interval if slower). OpenCode is hidden until its CLI is found and it has usage.
 
 The OpenCode process check also ignores results while a poll is in flight and for 10 s after.
 
-Today's token stats also include OpenCode's models from `opencode stats --json --days 0 --models` (refreshed every 15 minutes while OpenCode is configured). Variants of the same provider/model are merged and the total is input + output + reasoning (cache reads/writes excluded, matching the Claude Code scan). OpenCode rows are only shown while OpenCode is configured and carry a small OpenCode icon and the provider ID (`opencode-go`, `opencode`, `claude-agent`, ...) when there is room; Claude Code rows carry the Claude icon. Claude Code's `<synthetic>` pseudo-model is dropped, and `~/.claude/projects` rows written by OpenCode's claude-agent provider (`opencode-go/...`, `opencode/...`, `claude-agent/...`, variant names with `#`) are skipped there so they are not counted twice.
+Today's token stats also include OpenCode's models from `opencode stats --json --days 0 --models`, refreshed on the same global `refreshInterval` while OpenCode has usage. Variants of the same provider/model are merged and the total is input + output + reasoning (cache reads/writes excluded, matching the Claude Code scan). OpenCode rows are only shown while OpenCode has usage and carry a small OpenCode icon and the provider ID (`opencode-go`, `opencode`, `claude-agent`, ...) when there is room; Claude Code rows carry the Claude icon. Claude Code's `<synthetic>` pseudo-model is dropped, and `~/.claude/projects` rows written by OpenCode's claude-agent provider (`opencode-go/...`, `opencode/...`, `claude-agent/...`, variant names with `#`) are skipped there so they are not counted twice.
 
 The widget never reads OpenCode's auth or credential files and never calls OpenCode's HTTP API with a token: only the CLI's own documented `api` and `stats` commands are used.
 
@@ -273,7 +275,6 @@ claude-usage-widget/
 │   │   ├── configPanel.qml    # Settings: Panel tab
 │   │   ├── configPopup.qml    # Settings: Popup tab
 │   │   ├── configAccount.qml  # Settings: Account tab
-│   │   ├── configOpenCode.qml # Settings: OpenCode tab
 │   │   └── Translations.qml   # i18n (15 languages)
 │   └── icons/
 │       ├── claude.svg         # Claude logo (orange)

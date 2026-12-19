@@ -26,7 +26,6 @@ KCM.SimpleKCM {
     readonly property var defaultCardOrder: [
         {id: "account", enabled: true},
         {id: "usage", enabled: true},
-        {id: "models", enabled: true},
         {id: "extra", enabled: true},
         {id: "tokens", enabled: true},
         {id: "trend", enabled: true},
@@ -37,7 +36,6 @@ KCM.SimpleKCM {
     readonly property var cardNames: ({
         "account": "Account",
         "usage": "Session & Weekly",
-        "models": "By Model (Weekly)",
         "extra": "Extra Usage",
         "tokens": "Today's Tokens",
         "trend": "7-day trend",
@@ -49,11 +47,15 @@ KCM.SimpleKCM {
         return tr(cardNames[cardId] || cardId)
     }
 
-    onCfg_cardOrderChanged: {
+    function loadCardOrder() {
         try { cardOrderModel = JSON.parse(cfg_cardOrder || "[]") }
         catch (e) { cardOrderModel = defaultCardOrder.slice() }
+        // The old per-model card was folded into the usage card.
+        cardOrderModel = cardOrderModel.filter(function(c) { return c && c.id !== "models" })
         if (cardOrderModel.length === 0) cardOrderModel = defaultCardOrder.slice()
     }
+
+    onCfg_cardOrderChanged: loadCardOrder()
 
     function saveCardOrder() {
         cfg_cardOrder = JSON.stringify(cardOrderModel)
@@ -125,9 +127,7 @@ KCM.SimpleKCM {
     Component.onCompleted: {
         try { quickLinksModel = JSON.parse(cfg_quickLinks || "[]") }
         catch (e) { quickLinksModel = [] }
-        try { cardOrderModel = JSON.parse(cfg_cardOrder || "[]") }
-        catch (e) { cardOrderModel = defaultCardOrder.slice() }
-        if (cardOrderModel.length === 0) cardOrderModel = defaultCardOrder.slice()
+        loadCardOrder()
     }
 
     Kirigami.FormLayout {

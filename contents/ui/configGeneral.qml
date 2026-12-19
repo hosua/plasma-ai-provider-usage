@@ -135,6 +135,15 @@ KCM.SimpleKCM {
         }
 
         QQC2.Label {
+            text: tr("Applies to all providers (Claude Code and OpenCode).")
+            font.italic: true
+            opacity: 0.7
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+        }
+
+        QQC2.Label {
             visible: cfg_refreshInterval < 5
             text: "⚠ " + tr("Values under 5 min may cause rate limiting")
             color: Kirigami.Theme.negativeTextColor
@@ -246,7 +255,7 @@ KCM.SimpleKCM {
 
         QQC2.ComboBox {
             id: processVisibilityCombo
-            Kirigami.FormData.label: tr("When Claude is not running:")
+            Kirigami.FormData.label: tr("When a provider is not running:")
             model: [tr("Always show full widget"), tr("Hide usage, only show icon"), tr("Fully hide widget")]
             currentIndex: cfg_processVisibility === "hide_usage" ? 1 : cfg_processVisibility === "fully_hidden" ? 2 : 0
             onActivated: function(index) {

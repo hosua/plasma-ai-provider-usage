@@ -53,6 +53,28 @@ PlasmoidItem {
         return false
     }
 
+    // Old-shaped modelUsage rows use modelDisplayName(key) (e.g. "Fable 5")
+    // while showModelLimits stores the modelLimits label ("Fable"). Match the
+    // same names the Panel checkboxes use so a checked model is not hidden.
+    function isModelUsageShown(entry) {
+        if (!entry) return false
+        var name = String(entry.name || "")
+        var key = String(entry.key || "")
+        if (root.isModelShownInPanel(name)) return true
+        var lowerName = name.toLowerCase()
+        var lowerKey = key.toLowerCase()
+        var list = (Plasmoid.configuration.showModelLimits || "").toString().split(",")
+        for (var i = 0; i < list.length; i++) {
+            var label = list[i].trim()
+            if (label === "") continue
+            var lowerLabel = label.toLowerCase()
+            if (lowerLabel === lowerKey || lowerLabel === lowerName
+                    || lowerName.indexOf(lowerLabel + " ") === 0)
+                return true
+        }
+        return false
+    }
+
     function reloadQuickLinks() {
         try { parsedQuickLinks = JSON.parse(Plasmoid.configuration.quickLinks || "[]") }
         catch (e) { parsedQuickLinks = [] }
@@ -64,32 +86,49 @@ PlasmoidItem {
     }
 
     property bool claudeRunning: true
-    readonly property bool showUsageStats: {
-        var vis = Plasmoid.configuration.processVisibility || "always"
-        return vis === "always" || root.claudeRunning
-    }
+    readonly property string processVis: Plasmoid.configuration.processVisibility || "always"
+    readonly property bool showUsageStats: root.processVis === "always" || root.claudeRunning
 
-    // Provider visibility. Claude counts as configured unless its CLI is
-    // missing or it is signed out (a custom endpoint is always configured).
-    // "Configured shown" ignores process visibility so a process-hidden
-    // OpenCode does not change which provider is configured, and the Claude
-    // fallback (used when no provider is configured) stays based on
-    // configuration rather than visibility.
-    readonly property bool claudeConfigured: root.baseUrl !== ""
-        || (!root.signedOut && !root.claudeCliMissing)
-    readonly property string opencodeProcessVis: Plasmoid.configuration.opencodeProcessVisibility || "always"
-    readonly property bool opencodeConfiguredShown: Plasmoid.configuration.opencodeEnabled !== false
-        && root.opencode.configured
-    // Process visibility: hide_usage hides only the meters (the icon remains,
-    // like Claude's icon-only mode); fully_hidden hides the whole OpenCode
-    // group. Both only show OpenCode usage while OpenCode is running.
-    readonly property bool opencodeProcessAllowed: root.opencodeProcessVis === "always" || root.opencodeRunning
-    readonly property bool opencodeUsageShown: root.opencodeConfiguredShown && root.opencodeProcessAllowed
-    readonly property bool opencodeIconShown: root.opencodeConfiguredShown
-        && (root.opencodeProcessVis !== "fully_hidden" || root.opencodeRunning)
-    readonly property bool claudeShown: root.claudeConfigured || !root.opencodeConfiguredShown
-
+    // Provider visibility. A provider has usage only when it actually has
+    // something to show; not installed / signed out / no subscription / no
+    // data show nothing at all. Real errors on top of cached or previously
+    // loaded usage still count as usage (as does Claude's re-login-required
+    // state, which implies the account had a subscription).
+    property bool claudeUsageData: false
+    property bool claudeSettled: false
     property bool hasTokenError: false
+    property bool legacyCacheReadPending: false
+    readonly property bool claudeHasUsage: root.baseUrl !== ""
+        ? (root.claudeUsageData || root.hasTokenError)
+        : (!root.signedOut && !root.claudeCliMissing && (root.claudeUsageData || root.hasTokenError))
+    // Before Claude's first definitive result (loading, CLI check not done,
+    // legacy cache read pending) Claude counts as shown so startup looks as
+    // before: Claude icon and loading state, never a neutral-message flash.
+    // Custom-endpoint users do not need the CLI (baseUrl non-empty skips the
+    // signedOut/claudeCliMissing guards).
+    readonly property bool claudePending: !root.claudeSettled && !root.claudeUsageData && !root.hasTokenError
+        && (root.baseUrl !== "" || (!root.signedOut && !root.claudeCliMissing))
+        && (root.isLoading || !root.cliChecked || root.legacyCacheReadPending)
+    readonly property bool claudeReLoginOnly: root.hasTokenError && !root.claudeUsageData
+    readonly property bool claudeMeterShown: root.claudeUsageData || root.claudePending
+    readonly property bool opencodeHasUsage: root.opencode.hasUsage
+    readonly property bool opencodePending: !root.opencode.hasPolled
+    // Neutral state only once every provider has settled to no usage.
+    readonly property bool noProviderUsage: !root.claudeHasUsage && !root.claudePending
+        && !root.opencodeHasUsage && !root.opencodePending
+    // Panel generic icon whenever no provider draws anything in the panel,
+    // even while OpenCode is still pending.
+    readonly property bool noPanelProvider: !root.claudeShown && !root.opencodeHasUsage
+    readonly property bool claudeShown: root.claudeHasUsage || root.claudePending
+    readonly property bool claudeIconShown: root.claudeShown
+        && (root.processVis !== "fully_hidden" || root.claudeRunning)
+    // Shared processVisibility applies per provider (Claude checks Claude
+    // processes, OpenCode checks its own). hide_usage hides only the meters
+    // while not running; fully_hidden hides that provider's group.
+    readonly property bool opencodeProcessAllowed: root.processVis === "always" || root.opencodeRunning
+    readonly property bool opencodeUsageShown: root.opencodeHasUsage && root.opencodeProcessAllowed
+    readonly property bool opencodeIconShown: root.opencodeHasUsage
+        && (root.processVis !== "fully_hidden" || root.opencodeRunning)
     property bool hasRateLimitError: false
     property bool hasNetworkError: false
     // An error can be known with errorMsg empty (token, rate limit, network)
@@ -128,6 +167,8 @@ PlasmoidItem {
         root.loginEndedReason = reason || ""
         root.wasSignedIn = false
         root.accountEmail = ""
+        root.claudeSettled = true
+        root.claudeUsageData = false
         root.errorMsg = root.loginEndedReason === "time_limit" ? i18n.tr("Sign-in expired") : i18n.tr("Not logged in")
         root.isLoading = false
         if (notify) sendNotification(root.errorMsg, root.signInHint)
@@ -199,14 +240,14 @@ PlasmoidItem {
     property var tokenStats: []
     readonly property var tokenStatsAll: {
         var list = []
-        if (root.claudeShown) {
+        if (root.claudeMeterShown) {
             for (var i = 0; i < root.tokenStats.length; i++) {
                 var s = root.tokenStats[i]
                 list.push({ name: s.name, model: s.model, provider: "", input: s.input || 0,
                             output: s.output || 0, total: s.total || 0, isOpenCode: false })
             }
         }
-        if (root.opencodeConfiguredShown) {
+        if (root.opencodeHasUsage) {
             var ocStats = root.opencode.tokenStats || []
             for (var j = 0; j < ocStats.length; j++) {
                 var o = ocStats[j]
@@ -287,6 +328,8 @@ PlasmoidItem {
             console.log("Claude Usage: Cache too old, ignoring")
             return
         }
+        root.claudeSettled = true
+        root.claudeUsageData = true
         root.sessionUsagePercent = cache.session || 0
         root.weeklyUsagePercent = cache.weekly || 0
         root.sonnetWeeklyPercent = cache.sonnet || 0
@@ -351,6 +394,7 @@ PlasmoidItem {
                 console.log("Claude Usage: Cache parse error:", e)
             }
         }
+        root.legacyCacheReadPending = true
         cacheReader.connectSource("cat " + root.cacheFileExpr + " 2>/dev/null")
     }
 
@@ -363,6 +407,7 @@ PlasmoidItem {
         onNewData: function(sourceName, data) {
             var stdout = (data["stdout"] || "").trim()
             disconnectSource(sourceName)
+            root.legacyCacheReadPending = false
             if (stdout.length > 10) {
                 try {
                     var cache = JSON.parse(stdout)
@@ -509,30 +554,26 @@ PlasmoidItem {
         }
     }
 
-    // OpenCode process visibility (opencodeProcessVisibility): an interactive
+    // OpenCode process visibility (shared processVisibility): an interactive
     // OpenCode CLI or the desktop app, not the permanent background service
     // (`opencode serve --service`), not `opencode api`, and not acp/service
     // helpers. The widget's own `opencode api` run is ignored while a poll is
     // in flight and for 10 s after, like processChecker above.
     property bool opencodeRunning: true
 
-    readonly property bool claudeFullyHidden: (Plasmoid.configuration.processVisibility || "always") === "fully_hidden"
-    readonly property bool opencodeFullyHidden: root.opencodeProcessVis === "fully_hidden"
-    // A fully_hidden provider hides the whole widget only when no other
-    // provider is shown; otherwise just that provider's group/usage is hidden.
-    readonly property bool claudeHidesWidget: root.claudeShown && root.claudeFullyHidden
-        && !root.claudeRunning && !root.opencodeIconShown
-    readonly property bool opencodeHidesWidget: root.opencodeConfiguredShown && root.opencodeFullyHidden
-        && !root.opencodeRunning && !root.claudeShown
-    readonly property bool processHidden: root.claudeHidesWidget || root.opencodeHidesWidget
+    // In fully_hidden mode the widget hides when a provider has usage but no
+    // provider's group is currently shown (none of them is running). With no
+    // provider having usage the widget stays visible as the generic icon.
+    readonly property bool processHidden: root.processVis === "fully_hidden"
+        && (root.claudeHasUsage || root.opencodeHasUsage)
+        && !root.claudeIconShown && !root.opencodeIconShown
     onProcessHiddenChanged: root.updateWidgetStatus()
 
     Plasma5Support.DataSource {
         id: opencodeProcessChecker
         engine: "executable"
         interval: Math.max(Plasmoid.configuration.processCheckInterval || 30, 5) * 1000
-        connectedSources: (Plasmoid.configuration.opencodeEnabled === false
-            || opencodeProvider.runState === "nocli"
+        connectedSources: (opencodeProvider.runState === "nocli"
             || !opencodeProvider.configured) ? []
             : ["ps -eww -o args= 2>/dev/null | awk '{ exe=$1; sub(/^.*[/]/, \"\", exe); if (exe != \"opencode\" && exe != \"ai.opencode\") next; for (i=2; i<=NF; i++) { if ($i == \"serve\" || $i == \"api\" || $i == \"acp\" || $i == \"service\" || $i == \"--service\") next } print 1; exit }'"]
 
@@ -563,17 +604,11 @@ PlasmoidItem {
         function onProcessVisibilityChanged() {
             updateProcessVisibility()
         }
-        function onOpencodeProcessVisibilityChanged() {
-            root.updateWidgetStatus()
-        }
-        function onOpencodeEnabledChanged() {
-            root.updateWidgetStatus()
-        }
     }
 
     Connections {
         target: root.opencode
-        function onConfiguredChanged() {
+        function onHasUsageChanged() {
             root.updateWidgetStatus()
         }
     }
@@ -589,6 +624,8 @@ PlasmoidItem {
 
             root.accountEmail = ""
             root.wasSignedIn = false
+            root.claudeSettled = false
+            root.claudeUsageData = false
             root.usageUnsafe = false
             root.alertedThresholds = ({})
             root.planName = ""
@@ -719,6 +756,7 @@ PlasmoidItem {
             usageRunner.connectedSources = []
             root.usageRunInFlight = false
             root.usageRunEndedAt = Date.now()
+            root.claudeSettled = true
             root.isLoading = false
         }
     }
@@ -904,6 +942,7 @@ PlasmoidItem {
                 fetchUsageFromApi(force)
             } else {
                 root.errorMsg = "API key not configured"
+                root.claudeSettled = true
                 root.isLoading = false
             }
         } else {
@@ -941,6 +980,7 @@ PlasmoidItem {
 
     // One usage_report.sh run: states from usageparse.interpretRun()
     function handleUsageRun(stdout, exitCode) {
+        root.claudeSettled = true
         root.isLoading = false
         var run = UsageParse.parseRunnerOutput(stdout)
         var r = UsageParse.interpretRun(run, Date.now())
@@ -950,8 +990,12 @@ PlasmoidItem {
             root.accountEmail = r.account.email
             if (r.account.plan !== "") root.planName = r.account.plan
         }
-        if (r.state !== "nocli" && root.claudeCliMissing)
-            Qt.callLater(function() { root.claudeCliMissing = false })
+        if (r.state !== "nocli" && (!root.cliChecked || root.claudeCliMissing)) {
+            Qt.callLater(function() {
+                root.cliChecked = true
+                root.claudeCliMissing = false
+            })
+        }
 
         switch (r.state) {
         case "ok":
@@ -994,6 +1038,7 @@ PlasmoidItem {
         case "notsubscription":
             console.log("Claude Usage: Claude Code is not signed in with a Claude subscription:", r.account ? r.account.authMethod : "")
             markSignedIn()
+            root.claudeUsageData = false
             setUsageError(i18n.tr("Usage needs a Claude subscription sign-in in Claude Code"))
             break
         case "tokenerror":
@@ -1045,23 +1090,32 @@ PlasmoidItem {
 
         var url = root.baseUrl + "/api/oauth/usage"
         var xhr = new XMLHttpRequest()
+        var handled = false
+        var finish = function(status, text, retryAfter) {
+            if (handled) return
+            handled = true
+            handleUsageResponse(status, text, retryAfter)
+        }
         xhr.open("GET", url)
         xhr.setRequestHeader("Content-Type", "application/json")
         xhr.setRequestHeader("anthropic-beta", "oauth-2025-04-20")
         xhr.setRequestHeader("x-api-key", root.apiKey)
+        xhr.timeout = 30000
 
         xhr.onreadystatechange = function() {
             if (xhr.readyState === XMLHttpRequest.DONE) {
                 var retryAfter = parseInt(xhr.getResponseHeader("retry-after") || "0")
-                handleUsageResponse(xhr.status, xhr.responseText, retryAfter)
+                finish(xhr.status, xhr.responseText, retryAfter)
             }
         }
+        xhr.ontimeout = function() { finish(0, "", 0) }
 
         xhr.send()
     }
 
     // The normalised usage (usageparse.js) of either source
     function applyUsage(u) {
+        root.claudeUsageData = true
         root.sessionUsagePercent = u.session
         root.weeklyUsagePercent = u.weekly
         root.sessionIdle = !u.sessionKnown
@@ -1128,6 +1182,7 @@ PlasmoidItem {
     }
 
     function handleUsageResponse(status, responseText, retryAfterSec) {
+        root.claudeSettled = true
         root.isLoading = false
 
         if (status === 200) {
@@ -1176,6 +1231,7 @@ PlasmoidItem {
 
     // The Refresh button: a fresh run, also after the fail-safe stopped polling
     function refresh() {
+        root.claudeSettled = false
         root.hasTokenError = false
         root.hasRateLimitError = false
         root.hasNetworkError = false
@@ -1183,7 +1239,9 @@ PlasmoidItem {
         root.rateLimitRetryMs = 0
         root.lastFetchTime = 0
         loadUsage(true)
-        if (Plasmoid.configuration.opencodeEnabled !== false) root.opencode.poll(true)
+        root.refreshTokenStats()
+        root.opencode.poll(true)
+        root.opencode.refreshTokenStats()
     }
 
     // Compact representation (panel)
@@ -1225,10 +1283,10 @@ PlasmoidItem {
             } catch (e) {
                 classicCardOrder = []
             }
+            classicCardOrder = classicCardOrder.filter(function(c) { return c && c.id !== "models" })
             if (classicCardOrder.length === 0) {
                 classicCardOrder = [
                     {id: "usage", enabled: true},
-                    {id: "models", enabled: true},
                     {id: "extra", enabled: true},
                     {id: "tokens", enabled: true},
                     {id: "trend", enabled: true},
@@ -1246,7 +1304,6 @@ PlasmoidItem {
 
         property var classicCardComponents: ({
             "usage": classicUsageComp,
-            "models": classicModelsComp,
             "extra": classicExtraComp,
             "tokens": classicTokensComp,
             "trend": classicTrendComp,
@@ -1255,6 +1312,7 @@ PlasmoidItem {
         })
 
         function classicCardVisible(id) {
+            if (id === "usage") return root.claudeMeterShown
             if (id === "extra") return root.extraVisible
             if (id === "tokens") return root.hasTokenStats
             if (id === "trend") return root.usageSamples.length >= 2
@@ -1326,6 +1384,7 @@ PlasmoidItem {
                 spacing: Kirigami.Units.smallSpacing
 
                 ColumnLayout {
+                    visible: Plasmoid.configuration.showSession !== false
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
 
@@ -1377,6 +1436,7 @@ PlasmoidItem {
                 }
 
                 ColumnLayout {
+                    visible: Plasmoid.configuration.showWeekly !== false
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
 
@@ -1496,25 +1556,12 @@ PlasmoidItem {
                         wrapMode: Text.Wrap
                     }
                 }
-            }
-        }
-
-        Component {
-            id: classicModelsComp
-            ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                PlasmaComponents.Label {
-                    text: i18n.tr("By Model (Weekly)")
-                    font.bold: true
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                }
-
                 Repeater {
                     model: root.modelLimits
 
                     ColumnLayout {
                         required property var modelData
+                        visible: root.isModelShownInPanel(modelData.label)
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
 
@@ -1523,8 +1570,10 @@ PlasmoidItem {
                             PlasmaComponents.Label {
                                 text: modelData.label + (modelData.isActive ? " ●" : "")
                                 font.bold: true
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                elide: Text.ElideRight
                             }
-                            Item { Layout.fillWidth: true }
                             PlasmaComponents.Label {
                                 text: Math.round(root.shown(modelData.percent)) + "%"
                                 color: root.getUsageColor(modelData.percent, root.useTimeAware ? root.weeklyTimePct : undefined, modelData.severity)
@@ -1559,6 +1608,9 @@ PlasmoidItem {
                         PlasmaComponents.Label {
                             property string resetNote: root.limitResetNote(modelData)
                             visible: resetNote !== ""
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            wrapMode: Text.WordWrap
                             text: i18n.tr("Resets:") + " " + resetNote
                             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                             color: Kirigami.Theme.disabledTextColor
@@ -1566,13 +1618,7 @@ PlasmoidItem {
                     }
                 }
 
-                PlasmaComponents.Label {
-                    visible: root.modelLimits.length === 0
-                    text: i18n.tr("No model breakdown available")
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                    color: Kirigami.Theme.disabledTextColor
-                    font.italic: true
-                }
+
             }
         }
 
@@ -1823,6 +1869,25 @@ PlasmoidItem {
                             width: classicFlickable.width - classicScrollBar.width
                             spacing: 0
 
+                    // Neutral message when no provider has usage.
+                    Rectangle {
+                        visible: root.noProviderUsage
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: classicNoProviderLabel.implicitHeight + Kirigami.Units.mediumSpacing * 2
+                        radius: 5
+                        color: Kirigami.Theme.neutralBackgroundColor
+
+                        PlasmaComponents.Label {
+                            id: classicNoProviderLabel
+                            anchors.fill: parent
+                            anchors.margins: Kirigami.Units.mediumSpacing
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.WordWrap
+                            text: i18n.tr("No provider with usage found. Sign in to Claude Code or OpenCode.")
+                        }
+                    }
+
                     // Error message
                     Rectangle {
                         visible: root.claudeShown && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
@@ -1999,7 +2064,7 @@ PlasmoidItem {
 
                     // OpenCode Go section
                     ColumnLayout {
-                        visible: root.opencodeConfiguredShown
+                        visible: root.opencodeHasUsage
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
 
@@ -2018,7 +2083,7 @@ PlasmoidItem {
                             spacing: Kirigami.Units.smallSpacing
 
                             Kirigami.Icon {
-                                source: (Plasmoid.configuration.opencodePanelIcon || "opencode") === "tile"
+                                source: (Plasmoid.configuration.panelIcon || "claude") === "tile"
                                     ? Qt.resolvedUrl("../icons/opencode-tile.svg")
                                     : Qt.resolvedUrl("../icons/opencode.svg")
                                 Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
@@ -2246,8 +2311,9 @@ PlasmoidItem {
                         Layout.fillWidth: true
                         PlasmaComponents.Label {
                             text: {
+                                if (root.noProviderUsage) return ""
                                 var updated = root.claudeShown ? root.lastUpdate : ""
-                                if (updated === "" && root.opencodeConfiguredShown) updated = root.opencode.lastUpdatedText
+                                if (updated === "" && root.opencodeHasUsage) updated = root.opencode.lastUpdatedText
                                 if (updated !== "") return i18n.tr("Updated:") + " " + updated
                                 var known = root.claudeShown ? root.hasKnownError : false
                                 return known && !root.isLoading ? "" : i18n.tr("Loading...")
@@ -2708,7 +2774,7 @@ PlasmoidItem {
     // OpenCode meters for the popup/tooltip: only the enabled ones with data.
     readonly property var opencodeMeters: {
         var list = []
-        if (!root.opencodeConfiguredShown) return list
+        if (!root.opencodeHasUsage) return list
         var p = root.opencode
         if (Plasmoid.configuration.opencodeShowRolling !== false && p.hasRolling)
             list.push({ id: "rolling", label: i18n.tr("Rolling (5h)"), percent: p.rollingPercent,
@@ -2868,11 +2934,15 @@ PlasmoidItem {
     Plasmoid.icon: "claude-usage-widget"
     toolTipMainText: i18n.tr("AI Usage")
     toolTipSubText: {
+        if (root.noProviderUsage)
+            return i18n.tr("No provider with usage found. Sign in to Claude Code or OpenCode.")
         var parts = []
         if (root.claudeShown) {
-            if (!root.metricsVisible) {
+            var claudeStart = parts.length
+            if (root.claudeReLoginOnly) {
+                parts.push(i18n.tr("Re-login required"))
+            } else if (!root.metricsVisible) {
                 var claudeError = root.signedOut && !root.baseUrl ? root.errorTitle + " - " + root.signInHint : root.errorMsg
-                if (!root.opencodeConfiguredShown) return claudeError
                 if (claudeError !== "") parts.push(claudeError)
             } else {
                 if (Plasmoid.configuration.showSession !== false) {
@@ -2901,8 +2971,11 @@ PlasmoidItem {
                         parts.push("⚠ " + root.serviceIssues[j].name + ": " + root.serviceStatusText(root.serviceIssues[j].status))
                 }
             }
+            if (parts.length === claudeStart)
+                parts.push(i18n.tr("Claude Code"))
         }
-        if (root.opencodeConfiguredShown) {
+        if (root.opencodeHasUsage) {
+            var opencodeStart = parts.length
             var opencodeParts = []
             var meters = root.opencodeMeters
             for (var k = 0; k < meters.length; k++) {
@@ -2916,7 +2989,16 @@ PlasmoidItem {
             }
             if (opencodeParts.length > 0)
                 parts.push(i18n.tr("OpenCode") + ": " + opencodeParts.join(" · "))
+            if (parts.length === opencodeStart) {
+                if (root.opencode.budgets.length > 0)
+                    parts.push(i18n.tr("OpenCode Go") + ": " + root.formatUsd(root.opencode.budgets[0].spentUsd)
+                        + " / " + root.formatUsd(root.opencode.budgets[0].limitUsd))
+                else
+                    parts.push(i18n.tr("OpenCode Go"))
+            }
         }
+        if (parts.length === 0 && (root.claudePending || root.opencodePending))
+            return i18n.tr("Loading...")
         return parts.join(" | ")
     }
 }

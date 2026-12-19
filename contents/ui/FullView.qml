@@ -27,24 +27,22 @@ Item {
     }
 
 
-    readonly property double activeLastSuccess: root.claudeShown && root.opencodeConfiguredShown
-        ? Math.max(root.lastSuccessTime, root.opencode.lastUpdated)
-        : (root.claudeShown ? root.lastSuccessTime : root.opencode.lastUpdated)
-    readonly property real claudeIntervalMs: Math.max(Plasmoid.configuration.refreshInterval || 5, 1) * 60000
-    readonly property real opencodeIntervalMs: Math.max(Plasmoid.configuration.opencodeRefreshInterval || 60, 30) * 1000
-    // The interval of whichever shown provider fetched most recently.
+    readonly property double activeLastSuccess: root.noProviderUsage ? 0
+        : (root.claudeShown && root.opencodeHasUsage
+            ? Math.max(root.lastSuccessTime, root.opencode.lastUpdated)
+            : (root.claudeShown ? root.lastSuccessTime : root.opencode.lastUpdated))
+    // One shared interval drives every provider's usage polling.
+    readonly property real intervalMs: Math.max(1, Plasmoid.configuration.refreshInterval || 5) * 60000
     readonly property double nextPollTime: {
-        if (root.claudeShown && root.opencodeConfiguredShown) {
-            if (root.lastFetchTime >= root.opencode.lastFetchTime)
-                return root.lastFetchTime + full.claudeIntervalMs
-            return root.opencode.lastFetchTime + full.opencodeIntervalMs
-        }
-        if (root.claudeShown) return root.lastFetchTime + full.claudeIntervalMs
-        if (root.opencodeConfiguredShown) return root.opencode.lastFetchTime + full.opencodeIntervalMs
+        if (root.claudeShown && root.opencodeHasUsage)
+            return Math.max(root.lastFetchTime, root.opencode.lastFetchTime) + full.intervalMs
+        if (root.claudeShown) return root.lastFetchTime + full.intervalMs
+        if (root.opencodeHasUsage) return root.opencode.lastFetchTime + full.intervalMs
         return 0
     }
 
     readonly property string statusText: {
+        if (root.noProviderUsage) return ""
         // An error with nothing loaded yet is shown by its card, not as "Loading..."
         if (full.activeLastSuccess <= 0)
             return root.claudeShown && root.hasKnownError && !root.isLoading ? "" : i18n.tr("Loading...")
@@ -82,11 +80,11 @@ Item {
         } catch (e) {
             cardOrder = []
         }
+        cardOrder = cardOrder.filter(function(c) { return c && c.id !== "models" })
         if (cardOrder.length === 0) {
             cardOrder = [
                 {id: "account", enabled: true},
                 {id: "usage", enabled: true},
-                {id: "models", enabled: true},
                 {id: "extra", enabled: true},
                 {id: "tokens", enabled: true},
                 {id: "trend", enabled: true},
@@ -105,7 +103,7 @@ Item {
     function isCardContentVisible(cardId) {
         switch (cardId) {
             case "account": return root.accountEmail !== "" || root.planName !== ""
-            case "usage": return true
+            case "usage": return root.claudeMeterShown
             case "models": return false
             case "extra": return root.extraVisible
             case "tokens": return root.hasTokenStats
@@ -213,6 +211,7 @@ Item {
                 }
 
                 ModelRow {
+                    visible: Plasmoid.configuration.showSession !== false
                     label: i18n.tr("Session (5hr)") + (root.sessionActive ? " ●" : "")
                     labelWidth: full.usageLabelWidth
                     percent: root.shown(root.sessionUsagePercent)
@@ -226,6 +225,7 @@ Item {
                 }
 
                 ModelRow {
+                    visible: Plasmoid.configuration.showWeekly !== false
                     label: i18n.tr("Weekly (7day)") + (root.weeklyActive ? " ●" : "")
                     labelWidth: full.usageLabelWidth
                     percent: root.shown(root.weeklyUsagePercent)
@@ -242,6 +242,9 @@ Item {
 
                     delegate: ModelRow {
                         required property var modelData
+                        visible: root.modelUsage.length > 0
+                            ? root.isModelUsageShown(modelData)
+                            : root.isModelShownInPanel(modelData.label)
                         label: root.modelUsage.length > 0
                             ? modelData.name
                             : modelData.label + (modelData.isActive ? " ●" : "")
@@ -590,6 +593,24 @@ Item {
             }
         }
 
+        // Neutral header when neither provider has usage.
+        RowLayout {
+            visible: root.noProviderUsage
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            Kirigami.Icon {
+                source: Qt.resolvedUrl("../icons/claude-usage-widget.svg")
+                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+            }
+            PlasmaComponents.Label {
+                text: i18n.tr("AI Usage")
+                font.bold: true
+                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.25
+            }
+        }
+
         // ===== Card content =====
         Flickable {
             id: cardFlickable
@@ -624,6 +645,29 @@ Item {
                 // shows up on a screen too small for it lies over the edge.
                 width: cardFlickable.width - (full.scrollable ? cardScrollBar.width : 0)
                 spacing: Kirigami.Units.smallSpacing
+
+                // Neutral message when no provider has usage.
+                Rectangle {
+                    visible: root.noProviderUsage
+                    Layout.fillWidth: true
+                    radius: Kirigami.Units.cornerRadius
+                    color: full.cardColor
+                    implicitHeight: visible ? noProviderInner.implicitHeight + Kirigami.Units.mediumSpacing * 2 : 0
+
+                    ColumnLayout {
+                        id: noProviderInner
+                        anchors.fill: parent
+                        anchors.margins: Kirigami.Units.mediumSpacing
+                        spacing: Kirigami.Units.smallSpacing
+
+                        PlasmaComponents.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            text: i18n.tr("No provider with usage found. Sign in to Claude Code or OpenCode.")
+                        }
+                    }
+                }
 
                 // ===== Error cards =====
                 Rectangle {
@@ -784,7 +828,7 @@ Item {
                 // ===== OpenCode Go card =====
                 Rectangle {
                     id: opencodeCard
-                    visible: root.opencodeConfiguredShown
+                    visible: root.opencodeHasUsage
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: full.cardColor
@@ -801,7 +845,7 @@ Item {
                             spacing: Kirigami.Units.smallSpacing
 
                             Kirigami.Icon {
-                                source: (Plasmoid.configuration.opencodePanelIcon || "opencode") === "tile"
+                                source: (Plasmoid.configuration.panelIcon || "claude") === "tile"
                                     ? Qt.resolvedUrl("../icons/opencode-tile.svg")
                                     : Qt.resolvedUrl("../icons/opencode.svg")
                                 Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
