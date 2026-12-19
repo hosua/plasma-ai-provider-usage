@@ -62,6 +62,51 @@ function authLine(rc, obj) { return "AUTH " + rc + " " + JSON.stringify(obj) }
 
 function runnerOutput(parts) { return parts.join("\n") + "\n" }
 
+// OpenCode Go usage (opencode v2.6.4, `opencode api experimental.usage.limits`).
+// Sanitised: id "org_000", no real workspace URL or directory.
+var OPENCODE_OK = {
+    location: { directory: "/home/user" },
+    data: {
+        workspace: { id: "org_000", name: "Personal",
+                     usageURL: "https://opencode.ai/console/org_000/activity/overview" },
+        go: {
+            rolling: { percent: 4, limited: false, resetsAt: 1797701695000 },
+            weekly: { percent: 2, limited: false, resetsAt: 1797811200000 },
+            monthly: { percent: 1, limited: true, resetsAt: 1800326661000 }
+        },
+        budgets: [
+            { id: "bud_1", limit: 10.5, spent: 2.625, scope: "each", per: "set", coverage: "all",
+              models: [], vendors: [], picked: true, shared: false, resetsAt: 1800326661000 }
+        ]
+    }
+}
+var OPENCODE_SIGNEDOUT = { location: { directory: "/home/user" }, data: null }
+var OPENCODE_NOGO = {
+    location: { directory: "/home/user" },
+    data: {
+        workspace: { id: "org_000", name: "Personal",
+                     usageURL: "https://opencode.ai/console/org_000/activity/overview" },
+        budgets: [
+            { id: "bud_2", limit: 5, spent: 6, resetsAt: 1800326661000 },
+            null, "junk",
+            { id: "bud_zero", limit: 0, spent: 1 }
+        ]
+    }
+}
+var OPENCODE_CLAMP = {
+    data: {
+        workspace: { name: "Team", usageUrl: "https://example.invalid/usage" },
+        go: {
+            rolling: { percent: 150, limited: 1, resetsAt: 1797701695000 },
+            weekly: { percent: -20, limited: 0, resetsAt: "soon" },
+            monthly: null
+        }
+    }
+}
+function opencodeText(cli, lines) {
+    return "CLI " + cli + "\n" + lines.join("\n") + "\n"
+}
+
 // The old usage API shape (custom base URL)
 var OAUTH_USAGE = {
     five_hour: { utilization: 14.0, resets_at: "2025-11-29T19:00:00+00:00" },

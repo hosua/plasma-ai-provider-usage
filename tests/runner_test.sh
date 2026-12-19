@@ -215,14 +215,14 @@ check "account not in clear" sh -c "! grep -rq 'example.invalid' '$WORK/run/clau
 
 # 24. which mode and the lookup order (review #7): PATH first, then ~/.local/bin
 reset_state
-mkdir -p "$WORK/bin" "$WORK/home/.local/bin"
+mkdir -p "$WORK/bin" "$WORK/emptybin" "$WORK/home/.local/bin"
 ln -sf "$FAKE" "$WORK/bin/claude"
-OUT=$(env -i PATH="$WORK/bin:/usr/bin:/bin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" sh "$SCRIPT" which)
+OUT=$(env -i PATH="$WORK/bin:/usr/bin:/bin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" /bin/sh "$SCRIPT" which)
 check "which on PATH" [ "$OUT" = "CLI $WORK/bin/claude" ]
 ln -sf "$FAKE" "$WORK/home/.local/bin/claude"
-OUT=$(env -i PATH="/usr/bin:/bin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" sh "$SCRIPT" which)
+OUT=$(env -i PATH="$WORK/emptybin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" /bin/sh "$SCRIPT" which)
 check "which in ~/.local/bin" [ "$OUT" = "CLI $WORK/home/.local/bin/claude" ]
-OUT=$(env -i PATH="/usr/bin:/bin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" CLAUDE_USAGE_HOME_LOOKUP=0 sh "$SCRIPT" which)
+OUT=$(env -i PATH="$WORK/emptybin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" CLAUDE_USAGE_HOME_LOOKUP=0 /bin/sh "$SCRIPT" which)
 check "which none" [ "$OUT" = "NOCLI" ]
 
 # 25. auth status runs in the safe environment and folder (review #6): the
@@ -239,6 +239,9 @@ env -i PATH=/usr/bin:/bin HOME="$WORK/inst" bash "$HERE/../install.sh" >/dev/nul
 check "install removes stale script" [ ! -e "$INST/contents/scripts/fetch_usage.sh" ]
 check "install copies runner" [ -f "$INST/contents/scripts/usage_report.sh" ]
 check "install copies metadata" [ -f "$INST/metadata.json" ]
+
+# 27. OpenCode runner tests
+if sh "$HERE/opencode_runner_test.sh"; then ok; else bad "opencode runner tests"; fi
 
 echo "runner_test: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

@@ -200,8 +200,71 @@ Item {
         eq("oauth empty", P.parseOauthUsage({}).sessionKnown, false)
     }
 
+    function testOpenCode() {
+        var ok = P.parseOpenCodeRun(F.opencodeText("/usr/bin/opencode",
+            ["LIMITS " + JSON.stringify(F.OPENCODE_OK), "STATUS 0"]))
+        eq("oc ok state", ok.state, "ok")
+        eq("oc ok cli", ok.cliPath, "/usr/bin/opencode")
+        eq("oc ok workspace", ok.workspaceName, "Personal")
+        eq("oc ok url", ok.usageUrl, "https://opencode.ai/console/org_000/activity/overview")
+        eq("oc ok rolling", ok.rolling, { percent: 4, limited: false, resetsAt: 1797701695000 })
+        eq("oc ok weekly", ok.weekly, { percent: 2, limited: false, resetsAt: 1797811200000 })
+        eq("oc ok monthly", ok.monthly, { percent: 1, limited: true, resetsAt: 1800326661000 })
+        eq("oc ok budgets", ok.budgets, [{ id: "bud_1", limitUsd: 10.5, spentUsd: 2.625,
+                                           percent: 25, resetsAt: 1800326661000 }])
+        eq("oc ok error", ok.error, "")
+
+        eq("oc nocli", P.parseOpenCodeRun("NOCLI").state, "nocli")
+        eq("oc nocli cli", P.parseOpenCodeRun("NOCLI").cliPath, "")
+        var so = P.parseOpenCodeRun(F.opencodeText("/x/opencode", ["SIGNEDOUT", "STATUS 0"]))
+        eq("oc signedout line", [so.state, so.cliPath], ["signedout", "/x/opencode"])
+        var soNull = P.parseOpenCodeRun(F.opencodeText("/x/opencode",
+            ["LIMITS " + JSON.stringify(F.OPENCODE_SIGNEDOUT), "STATUS 0"]))
+        eq("oc signedout data null", soNull.state, "signedout")
+
+        var nogo = P.parseOpenCodeRun(F.opencodeText("/x/opencode",
+            ["LIMITS " + JSON.stringify(F.OPENCODE_NOGO), "STATUS 0"]))
+        eq("oc nogo state", nogo.state, "nogo")
+        eq("oc nogo workspace", nogo.workspaceName, "Personal")
+        eq("oc nogo meters", [nogo.rolling, nogo.weekly, nogo.monthly], [null, null, null])
+        eq("oc nogo budgets", nogo.budgets, [
+            { id: "bud_2", limitUsd: 5, spentUsd: 6, percent: 100, resetsAt: 1800326661000 },
+            { id: "bud_zero", limitUsd: 0, spentUsd: 1, percent: 0, resetsAt: 0 }
+        ])
+
+        var clamp = P.parseOpenCodeRun(F.opencodeText("/x/opencode",
+            ["LIMITS " + JSON.stringify(F.OPENCODE_CLAMP), "STATUS 0"]))
+        eq("oc clamp state", clamp.state, "ok")
+        eq("oc clamp cli", clamp.cliPath, "/x/opencode")
+        eq("oc clamp url lower", clamp.usageUrl, "https://example.invalid/usage")
+        eq("oc clamp rolling", clamp.rolling, { percent: 100, limited: true, resetsAt: 1797701695000 })
+        eq("oc clamp weekly", clamp.weekly, { percent: 0, limited: false, resetsAt: 0 })
+        eq("oc clamp monthly", clamp.monthly, null)
+
+        var err = P.parseOpenCodeRun(F.opencodeText("/x/opencode",
+            ["ERROR 503 Service Unavailable", "STATUS 1"]))
+        eq("oc error line", [err.state, err.error, err.cliPath],
+           ["error", "503 Service Unavailable", "/x/opencode"])
+        var to = P.parseOpenCodeRun(F.opencodeText("/x/opencode", ["STATUS 124"]))
+        eq("oc timeout", [to.state, to.error], ["error", "timeout"])
+        var ex = P.parseOpenCodeRun(F.opencodeText("/x/opencode", ["STATUS 1"]))
+        eq("oc nonzero", [ex.state, ex.error], ["error", "exit 1"])
+        eq("oc no result", P.parseOpenCodeRun("garbage\nSTATUS 0").state, "error")
+        eq("oc no result error", P.parseOpenCodeRun("garbage\nSTATUS 0").error, "no result")
+        var badJson = P.parseOpenCodeRun(F.opencodeText("/x/opencode", ["LIMITS not json", "STATUS 0"]))
+        eq("oc bad json", [badJson.state, badJson.error], ["error", "invalid limits JSON"])
+        var badData = P.parseOpenCodeRun(F.opencodeText("/x/opencode",
+            ["LIMITS " + JSON.stringify({ data: "x" }), "STATUS 0"]))
+        eq("oc bad data", [badData.state, badData.error], ["error", "invalid limits data"])
+        var badGo = P.parseOpenCodeRun(F.opencodeText("/x/opencode",
+            ["LIMITS " + JSON.stringify({ data: { workspace: 7, go: "yes", budgets: "no" } }), "STATUS 0"]))
+        eq("oc bad go", [badGo.state, badGo.workspaceName, badGo.budgets.length], ["nogo", "", 0])
+        eq("oc empty null", P.parseOpenCodeRun(null).state, "error")
+        eq("oc empty string", P.parseOpenCodeRun("").state, "error")
+    }
+
     Component.onCompleted: {
-        var tests = [testHelpers, testLiveShape, testSessionAndScopes, testExtra, testEmptyAndNull, testStates, testOauthShape]
+        var tests = [testHelpers, testLiveShape, testSessionAndScopes, testExtra, testEmptyAndNull, testStates, testOauthShape, testOpenCode]
         for (var i = 0; i < tests.length; i++) {
             try {
                 tests[i]()

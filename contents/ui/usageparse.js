@@ -384,3 +384,151 @@ function interpretRun(run, nowMs) {
     out.usage = usage
     return out
 }
+
+// ---------------------------------------------------------------------------
+// OpenCode Go usage: `opencode api experimental.usage.limits`
+//
+// Line protocol of contents/scripts/opencode_usage.sh:
+//   NOCLI                       OpenCode not found
+//   CLI <path>                  where OpenCode was found
+//   LIMITS <json>               the whole response on one line
+//   SIGNEDOUT                   the response has data: null
+//   ERROR <reason>              the call failed, timed out or gave no JSON
+//   STATUS <exit code>          exit status of the opencode call
+//
+// The response (opencode v2.6.4, 2026-12-19):
+//   {"location": {...}, "data": null | {
+//       "workspace": {"id": ..., "name": ..., "usageURL": ...},
+//       "go": {"rolling": M, "weekly": M, "monthly": M} | missing,
+//       "budgets": [{"id", "limit", "spent", ..., "resetsAt"}]
+//   }}
+// M = {"percent": 0..100, "limited": bool, "resetsAt": ms since epoch}.
+// Money.USD is a plain JSON number (USD); budgets are parsed defensively.
+// parseOpenCodeRun() returns:
+//   {state: "nocli"|"signedout"|"nogo"|"ok"|"error", cliPath, workspaceName,
+//    usageUrl, rolling, weekly, monthly, budgets: [{id, limitUsd, spentUsd,
+//    percent, resetsAt}], error}
+// with percents clamped to 0..100 and missing/garbage fields defaulted.
+// ---------------------------------------------------------------------------
+
+function opencodeClampPercent(v) {
+    var n = num(v)
+    if (n < 0) n = 0
+    if (n > 100) n = 100
+    return n
+}
+
+function opencodeUsd(v) {
+    if (v && typeof v === "object") {
+        if (typeof v.amount === "number") return num(v.amount)
+        if (typeof v.value === "number") return num(v.value)
+        if (typeof v.usd === "number") return num(v.usd)
+        return 0
+    }
+    return num(v)
+}
+
+function opencodeMeter(m) {
+    if (!m || typeof m !== "object" || Array.isArray(m)) return null
+    return {
+        percent: opencodeClampPercent(m.percent),
+        limited: !!m.limited,
+        resetsAt: parseIsoMs(m.resetsAt)
+    }
+}
+
+function opencodeBudget(b) {
+    if (!b || typeof b !== "object" || Array.isArray(b)) return null
+    var limit = opencodeUsd(b.limit)
+    var spent = opencodeUsd(b.spent)
+    var percent = limit > 0 ? opencodeClampPercent(spent / limit * 100) : 0
+    return {
+        id: (b.id === null || b.id === undefined) ? "" : String(b.id),
+        limitUsd: limit,
+        spentUsd: spent,
+        percent: percent,
+        resetsAt: parseIsoMs(b.resetsAt)
+    }
+}
+
+function parseOpenCodeRun(text) {
+    var out = { state: "error", cliPath: "", workspaceName: "", usageUrl: "",
+                rolling: null, weekly: null, monthly: null, budgets: [], error: "" }
+    var lines = String(text === null || text === undefined ? "" : text).split("\n")
+    var nocli = false, signedout = false, haveLimits = false, limitsText = ""
+    var hasStatus = false, statusExit = 0
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].replace(/\r$/, "")
+        var sp = line.indexOf(" ")
+        var tag = sp < 0 ? line : line.substring(0, sp)
+        var rest = sp < 0 ? "" : line.substring(sp + 1)
+        if (tag === "NOCLI") {
+            nocli = true
+        } else if (tag === "CLI") {
+            out.cliPath = rest
+        } else if (tag === "LIMITS") {
+            haveLimits = true
+            limitsText = rest
+        } else if (tag === "SIGNEDOUT") {
+            signedout = true
+        } else if (tag === "ERROR") {
+            out.error = rest || "unknown error"
+        } else if (tag === "STATUS") {
+            var code = parseInt(rest.split(" ")[0])
+            hasStatus = true
+            statusExit = isNaN(code) ? -1 : code
+        }
+    }
+    if (nocli) { out.state = "nocli"; out.error = ""; return out }
+    if (out.error) { out.state = "error"; return out }
+    if (hasStatus && statusExit !== 0) {
+        out.state = "error"
+        out.error = (statusExit === 124 || statusExit === 137 || statusExit === 143)
+            ? "timeout" : "exit " + statusExit
+        return out
+    }
+    if (signedout) { out.state = "signedout"; return out }
+    if (!haveLimits) { out.state = "error"; out.error = "no result"; return out }
+
+    var parsed = null
+    try { parsed = JSON.parse(limitsText) } catch (e) { parsed = null }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        out.state = "error"
+        out.error = "invalid limits JSON"
+        return out
+    }
+    if (parsed.data === null || parsed.data === undefined) {
+        out.state = "signedout"
+        return out
+    }
+    var data = parsed.data
+    if (typeof data !== "object" || Array.isArray(data)) {
+        out.state = "error"
+        out.error = "invalid limits data"
+        return out
+    }
+
+    var ws = data.workspace
+    if (ws && typeof ws === "object" && !Array.isArray(ws)) {
+        if (ws.name !== null && ws.name !== undefined) out.workspaceName = String(ws.name)
+        var url = ws.usageURL !== undefined ? ws.usageURL : ws.usageUrl
+        if (url !== null && url !== undefined) out.usageUrl = String(url)
+    }
+    if (Array.isArray(data.budgets)) {
+        for (var j = 0; j < data.budgets.length; j++) {
+            var budget = opencodeBudget(data.budgets[j])
+            if (budget) out.budgets.push(budget)
+        }
+    }
+
+    var go = data.go
+    if (!go || typeof go !== "object" || Array.isArray(go)) {
+        out.state = "nogo"
+        return out
+    }
+    out.rolling = opencodeMeter(go.rolling)
+    out.weekly = opencodeMeter(go.weekly)
+    out.monthly = opencodeMeter(go.monthly)
+    out.state = "ok"
+    return out
+}
