@@ -107,6 +107,28 @@ function opencodeText(cli, lines) {
     return "CLI " + cli + "\n" + lines.join("\n") + "\n"
 }
 
+
+// OpenCode per-model token stats (`opencode stats --json --days 0 --models`).
+// Sanitised shape: variants of one provider/model are merged by the parser.
+var OPENCODE_STATS = {
+    range: { from: 1797656400000, to: 1797695483114 },
+    models: [
+        { model: { id: "deepseek-v4.1-flash", providerID: "opencode-go", variant: "default" }, steps: 10,
+          tokens: { input: 100, output: 20, reasoning: 30, cache: { read: 5, write: 1 } }, cost: 0 },
+        { model: { id: "opus", providerID: "claude-agent", variant: "medium" }, steps: 2,
+          tokens: { input: 10, output: 5, reasoning: 2, cache: { read: 1, write: 0 } }, cost: 0 },
+        { model: { id: "opus", providerID: "claude-agent", variant: "default" }, steps: 1,
+          tokens: { input: 3, output: 4, reasoning: 1, cache: { read: 0, write: 0 } }, cost: 0 },
+        { model: { id: "deepseek-v4.1-flash-free", providerID: "opencode", variant: "default" },
+          tokens: { input: 7, output: 2, reasoning: 1, cache: { read: 9, write: 0 } }, cost: 0 },
+        { model: { id: "gpt-test", providerID: "openrouter" }, tokens: { input: 1, output: 2 } },
+        null, "junk", { model: { id: "", providerID: "ignored" }, tokens: { input: 99 } }
+    ]
+}
+function opencodeStatsText(obj) {
+    return "STATS " + JSON.stringify(obj === undefined ? OPENCODE_STATS : obj) + "\nSTATUS 0\n"
+}
+
 // The old usage API shape (custom base URL)
 var OAUTH_USAGE = {
     five_hour: { utilization: 14.0, resets_at: "2025-11-29T19:00:00+00:00" },

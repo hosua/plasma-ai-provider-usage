@@ -23,6 +23,7 @@ Item {
     readonly property string scriptPath: Qt.resolvedUrl("../scripts/opencode_usage.sh").toString().replace("file://", "")
     readonly property string usageCmd: "sh " + shQuote(scriptPath)
     readonly property string usageQuickCmd: "sh " + shQuote(scriptPath) + " poll-quick"
+    readonly property string statsCmd: "sh " + shQuote(scriptPath) + " stats"
 
     // Set by main.qml: whether this provider's usage is actually shown
     // (enabled, configured and allowed by process visibility).
@@ -36,6 +37,10 @@ Item {
     property bool runInFlight: false
     property double runEndedAt: 0
     property double lastFetchTime: 0
+    // Today's per-model token stats (`opencode stats --json --days 0 --models`)
+    property bool statsRunInFlight: false
+    property double statsRunEndedAt: 0
+    property var tokenStats: []
 
     readonly property int configuredIntervalSec: Math.max(30, Plasmoid.configuration.opencodeRefreshInterval || 60)
     readonly property int refreshIntervalSec: {
@@ -133,6 +138,44 @@ Item {
         }
     }
 
+    // Per-model token stats: same one-shot pattern, refreshed with Claude's
+    // token stats cadence (15 minutes) while OpenCode is configured.
+    Plasma5Support.DataSource {
+        id: opencodeStatsRunner
+        engine: "executable"
+        interval: 0
+        connectedSources: []
+
+        onNewData: function(sourceName, data) {
+            disconnectSource(sourceName)
+            provider.statsRunInFlight = false
+            provider.statsRunEndedAt = Date.now()
+            statsWatchdog.stop()
+            provider.handleStatsRun(data["stdout"] || "")
+        }
+    }
+
+    Timer {
+        id: statsWatchdog
+        interval: 120000
+        repeat: false
+        onTriggered: {
+            console.log("OpenCode Usage: token stats run did not report back, allowing a new one")
+            opencodeStatsRunner.connectedSources = []
+            provider.statsRunInFlight = false
+            provider.statsRunEndedAt = Date.now()
+        }
+    }
+
+    Timer {
+        id: statsTimer
+        interval: 900000
+        running: provider.providerEnabled && provider.configured
+        repeat: true
+        onTriggered: provider.refreshTokenStats()
+        onRunningChanged: if (running) provider.refreshTokenStats()
+    }
+
     Timer {
         id: refreshTimer
         interval: provider.refreshIntervalSec * 1000
@@ -199,6 +242,26 @@ Item {
         provider.runEndedAt = 0
         runWatchdog.restart()
         opencodeRunner.connectSource(quick ? provider.usageQuickCmd : provider.usageCmd)
+    }
+
+    function refreshTokenStats() {
+        if (!provider.providerEnabled || !provider.configured) return
+        if (provider.statsRunInFlight) return
+        provider.statsRunInFlight = true
+        provider.statsRunEndedAt = 0
+        statsWatchdog.restart()
+        opencodeStatsRunner.connectSource(provider.statsCmd)
+    }
+
+    function handleStatsRun(stdout) {
+        if (!provider.providerEnabled || !provider.configured) return
+        var text = String(stdout || "")
+        if (!/(^|\n)STATS /.test(text) && !/^\s*\{/.test(text)) return
+        try {
+            provider.tokenStats = UsageParse.parseOpenCodeStats(text)
+        } catch (e) {
+            console.log("OpenCode Usage: token stats parse error:", e)
+        }
     }
 
     function clearMeters() {

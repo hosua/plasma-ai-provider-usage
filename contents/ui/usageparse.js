@@ -532,3 +532,72 @@ function parseOpenCodeRun(text) {
     out.state = "ok"
     return out
 }
+
+// ---------------------------------------------------------------------------
+// OpenCode per-model token stats: `opencode stats --json --days 0 --models`
+//
+// Line protocol of contents/scripts/opencode_usage.sh stats mode:
+//   NOCLI                       OpenCode not found
+//   STATS <json>                the whole response on one line
+//   ERROR <reason>              the call failed, timed out or gave no JSON
+//   STATUS <exit code>          exit status of the opencode call
+//
+// The response (opencode v2.6.4, 2026-12-19):
+//   {"range": {...}, "models": [{"model": {"id", "providerID", "variant"},
+//    "steps", "tokens": {"input", "output", "reasoning",
+//    "cache": {"read", "write"}}, "cost"}]}
+// Variants of the same providerID/modelID are merged. Each returned row is
+// {name, provider, input, output, total}; `total` is input + output +
+// reasoning (cache reads/writes are excluded, matching the Claude Code token
+// scan, whose cache columns are 0).
+// ---------------------------------------------------------------------------
+function parseOpenCodeStats(text) {
+    var out = []
+    if (text === null || text === undefined) return out
+    var raw = String(text)
+    var lines = raw.split("\n")
+    var jsonText = ""
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].replace(/\r$/, "")
+        var sp = line.indexOf(" ")
+        var tag = sp < 0 ? line : line.substring(0, sp)
+        var rest = sp < 0 ? "" : line.substring(sp + 1)
+        if (tag === "STATS") jsonText = rest
+        else if (tag === "NOCLI" || tag === "ERROR") return out
+    }
+    if (jsonText === "") {
+        var trimmed = raw.trim()
+        if (trimmed.charAt(0) === "{") jsonText = trimmed
+        else return out
+    }
+    var parsed = null
+    try { parsed = JSON.parse(jsonText) } catch (e) { return out }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return out
+    var models = Array.isArray(parsed.models) ? parsed.models : []
+    var byKey = {}
+    for (var j = 0; j < models.length; j++) {
+        var entry = models[j]
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue
+        var model = entry.model
+        if (!model || typeof model !== "object" || Array.isArray(model)) continue
+        var id = model.id === null || model.id === undefined ? "" : String(model.id)
+        if (id === "") continue
+        var provider = model.providerID === null || model.providerID === undefined ? "" : String(model.providerID)
+        var tokens = entry.tokens && typeof entry.tokens === "object" && !Array.isArray(entry.tokens)
+            ? entry.tokens : {}
+        var input = num(tokens.input)
+        var output = num(tokens.output)
+        var reasoning = num(tokens.reasoning)
+        var key = provider + "\u0000" + id
+        var row = byKey[key]
+        if (!row) {
+            row = { name: id, provider: provider, input: 0, output: 0, total: 0 }
+            byKey[key] = row
+            out.push(row)
+        }
+        row.input += input
+        row.output += output
+        row.total += input + output + reasoning
+    }
+    return out
+}

@@ -27,6 +27,7 @@ runs() { [ -f "$WORK/log" ] && wc -l <"$WORK/log" | tr -d ' ' || echo 0; }
 runner() {
     env -i PATH=/usr/bin:/bin HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" \
         OPENCODE_USAGE_CLI="${OCLI-$FAKE}" FAKE_LOG="$WORK/log" FAKE_MODE="${MODE:-ok}" \
+        FAKE_STATS_MODE="${FAKE_STATS_MODE:-ok}" \
         FAKE_SLEEP="${SLEEP:-2}" OPENCODE_USAGE_TIMEOUT="${TMO:-30}" sh "$SCRIPT" "$@"
 }
 reset_state() { rm -f "$WORK/log"; }
@@ -115,6 +116,43 @@ reset_state
 OUT=$(env -i PATH=/usr/bin:/bin HOME="$WORK/home" OPENCODE_USAGE_CLI="$FAKE" \
     FAKE_LOG="$WORK/log" FAKE_MODE=ok sh "$SCRIPT" poll)
 check "no runtime dir works" [ "$(line STATUS)" = "STATUS 0" ]
+
+# 12. stats mode: STATS <single-line json>, STATUS 0, no api call
+reset_state
+OUT=$(runner stats)
+check "stats line present" has '^STATS {'
+check "stats single line" [ "$(printf '%s\n' "$OUT" | grep -c '^STATS ')" = "1" ]
+check "stats one output line" [ "$(printf '%s\n' "$OUT" | grep -c '^STATS ')" = "1" ]
+check "stats json not split" [ "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" = "2" ]
+check "stats content" has '"models":'
+check "stats status" [ "$(line STATUS)" = "STATUS 0" ]
+check "stats no cli line" sh -c "! printf '%s' \"\$1\" | grep -q '^CLI '" _ "$OUT"
+check "stats one call" [ "$(runs)" = "1" ]
+
+# 13. stats mode with no CLI: NOCLI alone
+reset_state
+OUT=$(OCLI="$WORK/nonexistent" runner stats)
+check "stats nocli" [ "$OUT" = "NOCLI" ]
+
+# 14. stats mode error: sanitised and redacted
+reset_state
+OUT=$(FAKE_STATS_MODE=error runner stats)
+check "stats error" has '^ERROR Error: stats failed sk-\*\*\*'
+check "stats error secret hidden" sh -c "! printf '%s' \"\$1\" | grep -q SECRET" _ "$OUT"
+check "stats error status" [ "$(line STATUS)" = "STATUS 1" ]
+
+# 15. stats mode garbage: ERROR, no STATS
+reset_state
+OUT=$(FAKE_STATS_MODE=garbage runner stats)
+check "stats garbage error" has '^ERROR response is not stats JSON:'
+check "stats garbage no stats" sh -c "! printf '%s' \"\$1\" | grep -q '^STATS '" _ "$OUT"
+check "stats garbage status" [ "$(line STATUS)" = "STATUS 0" ]
+
+# 16. stats mode empty models: STATS with empty array
+reset_state
+OUT=$(FAKE_STATS_MODE=empty runner stats)
+check "stats empty line" has '^STATS {"models":\[\]}$'
+check "stats empty status" [ "$(line STATUS)" = "STATUS 0" ]
 
 echo "opencode_runner_test: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

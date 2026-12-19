@@ -263,8 +263,28 @@ Item {
         eq("oc empty string", P.parseOpenCodeRun("").state, "error")
     }
 
+
+    function testOpenCodeStats() {
+        var rows = P.parseOpenCodeStats(F.opencodeStatsText())
+        eq("oc stats rows", rows, [
+            { name: "deepseek-v4.1-flash", provider: "opencode-go", input: 100, output: 20, total: 150 },
+            { name: "opus", provider: "claude-agent", input: 13, output: 9, total: 25 },
+            { name: "deepseek-v4.1-flash-free", provider: "opencode", input: 7, output: 2, total: 10 },
+            { name: "gpt-test", provider: "openrouter", input: 1, output: 2, total: 3 }
+        ])
+        eq("oc stats raw json", P.parseOpenCodeStats(JSON.stringify(F.OPENCODE_STATS)).length, 4)
+        eq("oc stats nocli", P.parseOpenCodeStats("NOCLI").length, 0)
+        eq("oc stats error", P.parseOpenCodeStats("ERROR boom\nSTATUS 1").length, 0)
+        eq("oc stats bad json", P.parseOpenCodeStats("STATS not json").length, 0)
+        eq("oc stats missing models", P.parseOpenCodeStats("STATS {}").length, 0)
+        eq("oc stats empty", P.parseOpenCodeStats("").length, 0)
+        eq("oc stats null", P.parseOpenCodeStats(null).length, 0)
+        var empty = P.parseOpenCodeStats('STATS {"models":[]}')
+        eq("oc stats empty list", empty.length, 0)
+    }
+
     Component.onCompleted: {
-        var tests = [testHelpers, testLiveShape, testSessionAndScopes, testExtra, testEmptyAndNull, testStates, testOauthShape, testOpenCode]
+        var tests = [testHelpers, testLiveShape, testSessionAndScopes, testExtra, testEmptyAndNull, testStates, testOauthShape, testOpenCode, testOpenCodeStats]
         for (var i = 0; i < tests.length; i++) {
             try {
                 tests[i]()

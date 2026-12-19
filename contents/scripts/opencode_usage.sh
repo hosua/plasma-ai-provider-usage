@@ -4,11 +4,13 @@
 # The widget never reads OpenCode's auth or credential files and never calls
 # OpenCode's HTTP API with a token: only the CLI's own `api` command is used.
 #
-# Usage: opencode_usage.sh [poll|poll-quick|which]
+# Usage: opencode_usage.sh [poll|poll-quick|stats|which]
 #   poll        (default) look up the CLI, call the usage operation and print
 #               the line protocol below
 #   poll-quick  same as poll, but skips the login-shell lookup (a cheap
 #               re-check after NOCLI)
+#   stats       run `opencode stats --json --days 0 --models` for today's
+#               per-model tokens and print STATS <json> on one line
 #   which       only print CLI <path> or NOCLI (the widget's CLI check)
 #
 # Output, one item per line (parsed by contents/ui/usageparse.js):
@@ -16,6 +18,7 @@
 #   CLI <path>                  where OpenCode was found
 #   LIMITS <json>               the whole response on one line
 #   SIGNEDOUT                   the response has data: null (not signed in)
+#   STATS <json>                opencode stats output on one line (stats mode)
 #   ERROR <reason>              the call failed, timed out or gave no JSON
 #   STATUS <exit code>          exit status of the opencode call
 #
@@ -101,14 +104,9 @@ if [ "$(stat -c %a "$STATE" 2>/dev/null)" != "700" ]; then
     exit 0
 fi
 
-echo "CLI $CLI"
-
 ERR=$(mktemp "$STATE/err.XXXXXX") || exit 1
 trap 'rm -f "$ERR"' EXIT
 trap 'exit 143' HUP INT TERM
-
-RAW=$(safe nice -n 10 timeout -k 5 "$TIMEOUT" "$CLI" api experimental.usage.limits </dev/null 2>"$ERR")
-RC=$?
 
 # One printable line, short: never leak a token-looking blob or control chars
 redact_line() {
@@ -120,6 +118,15 @@ sanitize_line() {
 one_line() {
     head -c 300 "$1" 2>/dev/null | sanitize_line
 }
+
+if [ "$MODE" = "stats" ]; then
+    RAW=$(safe nice -n 10 timeout -k 5 "$TIMEOUT" "$CLI" stats --json --days 0 --models </dev/null 2>"$ERR")
+    RC=$?
+else
+    echo "CLI $CLI"
+    RAW=$(safe nice -n 10 timeout -k 5 "$TIMEOUT" "$CLI" api experimental.usage.limits </dev/null 2>"$ERR")
+    RC=$?
+fi
 
 case "$RC" in
     124 | 137 | 143)
@@ -138,6 +145,20 @@ if [ "$RC" -ne 0 ]; then
 fi
 
 BODY=$(printf '%s' "$RAW" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+if [ "$MODE" = "stats" ]; then
+    case "$BODY" in
+        \{*) ;;
+        *)
+            MSG=$(printf '%s' "$BODY" | head -c 200 | sanitize_line)
+            printf 'ERROR response is not stats JSON: %s\n' "$MSG"
+            echo "STATUS $RC"
+            exit 0 ;;
+    esac
+    printf 'STATS %s\n' "$BODY"
+    echo "STATUS $RC"
+    exit 0
+fi
+
 case "$BODY" in
     \{*\"data\"*) ;;
     *)
