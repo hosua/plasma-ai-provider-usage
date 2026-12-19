@@ -17,7 +17,7 @@ Rectangle {
     readonly property color tone: root.serviceOutage
         ? Kirigami.Theme.negativeTextColor
         : Kirigami.Theme.neutralTextColor
-    readonly property int padding: card.classic ? Kirigami.Units.smallSpacing : Kirigami.Units.largeSpacing
+    readonly property int padding: card.classic ? Kirigami.Units.smallSpacing : Kirigami.Units.mediumSpacing
 
     visible: root.serviceProblem && root.claudeShown
     Layout.fillWidth: true

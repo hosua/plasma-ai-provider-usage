@@ -197,6 +197,26 @@ PlasmoidItem {
     readonly property bool metricsVisible: root.errorMsg === "" || root.hasTokenError || root.hasRateLimitError || root.hasNetworkError
 
     property var tokenStats: []
+    readonly property var tokenStatsAll: {
+        var list = []
+        if (root.claudeShown) {
+            for (var i = 0; i < root.tokenStats.length; i++) {
+                var s = root.tokenStats[i]
+                list.push({ name: s.name, model: s.model, provider: "", input: s.input || 0,
+                            output: s.output || 0, total: s.total || 0, isOpenCode: false })
+            }
+        }
+        if (root.opencodeConfiguredShown) {
+            var ocStats = root.opencode.tokenStats || []
+            for (var j = 0; j < ocStats.length; j++) {
+                var o = ocStats[j]
+                list.push({ name: o.name, model: o.name, provider: o.provider || "", input: o.input || 0,
+                            output: o.output || 0, total: o.total || 0, isOpenCode: true })
+            }
+        }
+        return list
+    }
+    readonly property bool hasTokenStats: root.tokenStatsAll.length > 0
     property bool sessionActive: false  // is_active: the limit that binds right now
     property bool weeklyActive: false
     property string sessionSeverity: ""  // server-side level from the limits array, e.g. "normal"
@@ -758,6 +778,11 @@ PlasmoidItem {
             var parts = lines[i].split("|")
             if (parts.length < 5) continue
             var model = parts[0]
+            // <synthetic> is the local /usage command; OpenCode's claude-agent
+            // provider writes its own provider/model[#variant] names into
+            // ~/.claude/projects and has its own stats source (avoid double count).
+            if (model === "" || model === "<synthetic>") continue
+            if (model.indexOf("#") !== -1 || /^(opencode(-[^/]+)?|claude-agent)\//.test(model)) continue
             if (!models[model]) models[model] = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
             models[model].input += parseInt(parts[1]) || 0
             models[model].output += parseInt(parts[2]) || 0
@@ -770,6 +795,7 @@ PlasmoidItem {
             stats.push({
                 model: m,
                 name: prettyModelName(m),
+                input: u.input,
                 total: u.input + u.output + u.cacheRead + u.cacheWrite,
                 output: u.output
             })
@@ -834,7 +860,7 @@ PlasmoidItem {
     function sendNotification(title, body) {
         if (Plasmoid.configuration.enableNotifications === false) return
         var esc = function(s) { return String(s).replace(/'/g, "'\\''") }
-        notifier.connectSource("notify-send -a 'Claude Usage' -i claude-usage-widget '" + esc(title) + "' '" + esc(body) + "'")
+        notifier.connectSource("notify-send -a 'AI Usage' -i claude-usage-widget '" + esc(title) + "' '" + esc(body) + "'")
     }
 
     function refreshTokenStats() {
@@ -1230,7 +1256,7 @@ PlasmoidItem {
 
         function classicCardVisible(id) {
             if (id === "extra") return root.extraVisible
-            if (id === "tokens") return root.tokenStats.length > 0
+            if (id === "tokens") return root.hasTokenStats
             if (id === "trend") return root.usageSamples.length >= 2
             if (id === "installations") return root.installations.length > 0
             if (id === "links") return root.parsedQuickLinks.length > 0
@@ -1614,19 +1640,43 @@ PlasmoidItem {
                 }
 
                 Repeater {
-                    model: root.tokenStats
+                    model: root.tokenStatsAll
                     RowLayout {
+                        id: classicTokenRow
                         required property var modelData
                         Layout.fillWidth: true
-                        PlasmaComponents.Label {
-                            text: modelData.model
-                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        Layout.minimumWidth: 0
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Kirigami.Icon {
+                            source: modelData.isOpenCode
+                                ? Qt.resolvedUrl("../icons/opencode.svg")
+                                : Qt.resolvedUrl("../icons/claude.svg")
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                            Layout.alignment: Qt.AlignVCenter
                         }
-                        Item { Layout.fillWidth: true }
+                        PlasmaComponents.Label {
+                            text: modelData.name
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
+                        }
+                        PlasmaComponents.Label {
+                            visible: modelData.isOpenCode && modelData.provider !== ""
+                                && classicTokenRow.width >= Kirigami.Units.gridUnit * 15
+                            text: modelData.provider
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            color: Kirigami.Theme.disabledTextColor
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: Kirigami.Units.gridUnit * 6
+                        }
                         PlasmaComponents.Label {
                             text: "↓" + root.formatTokens(modelData.input) + " ↑" + root.formatTokens(modelData.output)
                             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                             color: Kirigami.Theme.disabledTextColor
+                            horizontalAlignment: Text.AlignRight
                         }
                     }
                 }
@@ -1722,7 +1772,7 @@ PlasmoidItem {
                         visible: root.claudeShown
                         Layout.fillWidth: true
                         PlasmaComponents.Label {
-                            text: i18n.tr("Claude Usage")
+                            text: i18n.tr("AI Usage")
                             font.bold: true
                             font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.3
                         }
@@ -1917,10 +1967,11 @@ PlasmoidItem {
                     // Dynamic classic sections via cardOrder
                     Repeater {
                         model: {
-                            void(root.extraVisible, root.tokenStats, root.usageSamples, root.installations, root.parsedQuickLinks)
-                            if (!root.claudeShown) return []
+                            void(root.extraVisible, root.tokenStatsAll, root.usageSamples, root.installations, root.parsedQuickLinks)
                             return fullRepItem.classicCardOrder.filter(function(c) {
-                                return c.enabled && fullRepItem.classicCardComponents[c.id] !== undefined && fullRepItem.classicCardVisible(c.id)
+                                if (!c.enabled || fullRepItem.classicCardComponents[c.id] === undefined) return false
+                                if (c.id !== "tokens" && !root.claudeShown) return false
+                                return fullRepItem.classicCardVisible(c.id)
                             })
                         }
                         delegate: ColumnLayout {
@@ -1981,6 +2032,7 @@ PlasmoidItem {
                             PlasmaComponents.Label {
                                 visible: root.opencode.workspaceName !== ""
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.opencode.workspaceName
                                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                                 color: Kirigami.Theme.disabledTextColor
@@ -2001,8 +2053,10 @@ PlasmoidItem {
                                     PlasmaComponents.Label {
                                         text: modelData.label + (modelData.limited ? " ●" : "")
                                         font.bold: true
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        elide: Text.ElideRight
                                     }
-                                    Item { Layout.fillWidth: true }
                                     PlasmaComponents.Label {
                                         text: Math.round(root.shown(modelData.percent)) + "%"
                                         color: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
@@ -2037,6 +2091,9 @@ PlasmoidItem {
 
                                 PlasmaComponents.Label {
                                     visible: text !== ""
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    wrapMode: Text.WordWrap
                                     text: {
                                         var parts = []
                                         if (modelData.limited) parts.push(i18n.tr("Limited"))
@@ -2072,8 +2129,10 @@ PlasmoidItem {
                                     PlasmaComponents.Label {
                                         text: root.formatUsd(modelData.spentUsd) + " / " + root.formatUsd(modelData.limitUsd)
                                         font.bold: true
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        elide: Text.ElideRight
                                     }
-                                    Item { Layout.fillWidth: true }
                                     PlasmaComponents.Label {
                                         text: Math.round(modelData.percent) + "%"
                                         color: root.getUsageColor(modelData.percent)
@@ -2099,6 +2158,9 @@ PlasmoidItem {
 
                                 PlasmaComponents.Label {
                                     visible: text !== ""
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    wrapMode: Text.WordWrap
                                     text: root.opencodeMeterNote(modelData)
                                     font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                                     color: Kirigami.Theme.disabledTextColor
@@ -2109,6 +2171,7 @@ PlasmoidItem {
                         PlasmaComponents.Label {
                             visible: root.opencode.isStale
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             wrapMode: Text.WordWrap
                             text: "⚠ " + (root.opencode.errorMsg !== ""
                                 ? root.opencode.errorMsg
@@ -2803,8 +2866,7 @@ PlasmoidItem {
     }
 
     Plasmoid.icon: "claude-usage-widget"
-    toolTipMainText: root.claudeShown && root.opencodeConfiguredShown ? i18n.tr("AI Usage")
-        : (root.opencodeConfiguredShown && !root.claudeShown ? i18n.tr("OpenCode Go") : i18n.tr("Claude Usage"))
+    toolTipMainText: i18n.tr("AI Usage")
     toolTipSubText: {
         var parts = []
         if (root.claudeShown) {

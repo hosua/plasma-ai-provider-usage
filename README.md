@@ -1,6 +1,6 @@
-# Claude Usage Widget
+# AI Usage Widget
 
-A KDE Plasma 6 widget that displays your Claude Code usage statistics in the taskbar.
+A KDE Plasma 6 widget that displays your AI provider usage statistics (Claude Code and OpenCode Go) in the taskbar.
 
 ![Popup](screenshots/popup.png)
 
@@ -13,7 +13,7 @@ A KDE Plasma 6 widget that displays your Claude Code usage statistics in the tas
 - **Daily Target**: Optional "Today" meter for spreading the weekly limit over your workdays (Mon–Fri, Sun–Thu or every day): it starts at 0% each day and reaches 100% when weekly usage reaches an even share of the weekly limit up to the end of today (e.g. 40% on the second of five workdays)
 - **Time-Proportional Coloring**: Colors based on elapsed time vs usage ratio (configurable, can switch to fixed 50/80/100% thresholds), plus a dashed even-pace line in the 7-day trend
 - **Card Popup**: Modern card-based popup with configurable card order and visibility (via settings)
-  - Account info, session & weekly usage rings, per-model breakdown (with the limit that applies now marked ● and a model's own reset time when it differs), extra usage (in your account's currency, "Unlimited" without a monthly cap), token stats, trend chart, installations, quick links
+  - Account info, a compact Claude Code card (Session, Weekly, per-model limits with the active limit marked ● and its own reset countdown, and Today's target when enabled), an OpenCode Go card (rolling/weekly/monthly rows and budgets), extra usage (in your account's currency, "Unlimited" without a monthly cap), today's per-model token stats (Claude Code and OpenCode models with provider icons), trend chart, installations, quick links
 - **Classic Popup**: Traditional layout with progress bars (switchable in settings)
 - **Desktop Notifications**: Alerts when usage crosses thresholds (50/80/95% session, 95% weekly, quota reset)
 - **Update Checker**: Orange dot on panel icon when a new Claude Code version is available
@@ -48,7 +48,7 @@ A KDE Plasma 6 widget that displays your Claude Code usage statistics in the tas
 1. Right-click on your panel
 2. Select "Add Widgets..."
 3. Click "Get New Widgets..." > "Download New Plasma Widgets..."
-4. Search for "Claude Usage"
+4. Search for "AI Usage"
 5. Click Install
 
 ### Manual Installation
@@ -157,13 +157,13 @@ The custom usage endpoint still uses the older shape (`GET <base URL>/api/oauth/
 
 The widget can show OpenCode Go usage next to Claude's numbers, with its own OpenCode icon (and its own ring logo in the logo ring modes). It is off the Claude-only path: OpenCode is only shown when it is enabled, its CLI is found and signed in. When Claude is not configured (no CLI or signed out, and no custom base URL) but OpenCode is configured and enabled, Claude's meters and error messages are hidden; if no provider is configured the widget keeps Claude's usual behaviour.
 
-It needs the [OpenCode](https://opencode.ai) CLI installed and signed in to OpenCode Console with an **OpenCode Go** plan. `contents/scripts/opencode_usage.sh` asks the CLI itself: `opencode api experimental.usage.limits` (under `timeout 30`, from the runtime folder, never reading OpenCode's auth or credential files). The response gives the workspace name and usage page URL, the rolling (5-hour), weekly and monthly Go limits, and any USD budgets.
+It needs the [OpenCode](https://opencode.ai) CLI installed and signed in to OpenCode Console with an **OpenCode Go** plan. `contents/scripts/opencode_usage.sh` asks the CLI itself: `opencode api experimental.usage.limits` for the usage limits and `opencode stats --json --days 0 --models` for today's per-model tokens (both under `timeout 30`, from the runtime folder, never reading OpenCode's auth or credential files). The usage response gives the workspace name and usage page URL, the rolling (5-hour), weekly and monthly Go limits, and any USD budgets.
 
 What it shows:
 
 - **Panel**: a separator gap, the OpenCode icon (follows "Show icon", "Icon size" and the OpenCode panel icon setting), then rolling, weekly and monthly meters in the same style as Claude's (ring, text, bar or segments; vertical layouts included). Each meter's show toggle is on the OpenCode tab.
-- **Popup**: an OpenCode Go card (card style) or section (classic style) with the icon, workspace name, Rolling (5h)/Weekly/Monthly rows and reset countdowns, a **Limited** note when a limit is limited, USD budget rows when present, and a **Usage page** button that opens the workspace's usage page.
-- **Tooltip**: appends `OpenCode: 5h X% · Weekly Y% · Monthly Z%` (with reset countdowns); the heading is "OpenCode Go" when only OpenCode is shown, "AI Usage" when both providers are shown, and "Claude Usage" otherwise.
+- **Popup**: an OpenCode Go card (card style) or section (classic style) with the icon, workspace name, Rolling (5h)/Weekly/Monthly rows and reset countdowns, a **Limited** note when a limit is limited, USD budget rows when present, and a **Usage page** button that opens the workspace's usage page. The card style uses the same compact `ModelRow` as the Claude Code card.
+- **Tooltip**: appends `OpenCode: 5h X% · Weekly Y% · Monthly Z%` (with reset countdowns); the heading is always "AI Usage".
 
 Settings live on the **OpenCode** tab: enable/disable, refresh interval in seconds (at least 30, default 60), show rolling/weekly/monthly, OpenCode panel icon (OpenCode or Tile), threshold/reset notifications, and visibility when OpenCode is not running (`always`, `hide_usage` or `fully_hidden`). The tab also shows the detected state (CLI path, signed-in/out, workspace). Notifications use the same thresholds as Claude's (`[50,80,95]` for rolling and budgets, `[95]` for weekly/monthly), fire only while OpenCode usage is shown, and can be turned off separately.
 
@@ -173,7 +173,9 @@ Back-off for Claude-only users: the first OpenCode check does the full lookup. I
 
 The OpenCode process check also ignores results while a poll is in flight and for 10 s after.
 
-The widget never reads OpenCode's auth or credential files and never calls OpenCode's HTTP API with a token: only the CLI's own documented `api` command is used.
+Today's token stats also include OpenCode's models from `opencode stats --json --days 0 --models` (refreshed every 15 minutes while OpenCode is configured). Variants of the same provider/model are merged and the total is input + output + reasoning (cache reads/writes excluded, matching the Claude Code scan). OpenCode rows are only shown while OpenCode is configured and carry a small OpenCode icon and the provider ID (`opencode-go`, `opencode`, `claude-agent`, ...) when there is room; Claude Code rows carry the Claude icon. Claude Code's `<synthetic>` pseudo-model is dropped, and `~/.claude/projects` rows written by OpenCode's claude-agent provider (`opencode-go/...`, `opencode/...`, `claude-agent/...`, variant names with `#`) are skipped there so they are not counted twice.
+
+The widget never reads OpenCode's auth or credential files and never calls OpenCode's HTTP API with a token: only the CLI's own documented `api` and `stats` commands are used.
 
 ## Privacy & Compliance
 
@@ -253,7 +255,7 @@ claude-usage-widget/
 │   │   └── main.xml           # Configuration schema
 │   ├── scripts/
 │   │   ├── usage_report.sh    # Runs claude auth status and claude -p "/usage"
-│   │   └── opencode_usage.sh  # Runs opencode api experimental.usage.limits
+│   │   └── opencode_usage.sh  # Runs opencode api ... / opencode stats (poll, poll-quick, stats, which)
 │   ├── ui/
 │   │   ├── main.qml           # Core logic, data, runner wiring
 │   │   ├── OpenCodeProvider.qml # OpenCode Go poller/parser and alerts

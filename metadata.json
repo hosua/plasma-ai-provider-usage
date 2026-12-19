@@ -7,12 +7,12 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Display Claude Code usage statistics (session and weekly limits) in your taskbar. Shows real-time usage percentages with color-coded indicators.",
+        "Description": "Display AI provider usage statistics (Claude Code and OpenCode Go) in your taskbar. Shows real-time usage percentages with color-coded indicators.",
         "EnabledByDefault": true,
         "Icon": "claude-usage-widget",
         "Id": "org.kde.plasma.claudeusage",
         "License": "GPL-3.0-or-later",
-        "Name": "Claude Usage",
+        "Name": "AI Usage",
         "Version": "3.0.0",
         "Website": "https://github.com/izll/plasma-claude-usage"
     },

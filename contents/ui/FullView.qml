@@ -62,24 +62,17 @@ Item {
         return text
     }
 
-    // Widen only when the rings stop fitting side by side. Scaling the
-    // width by the setting outright made the popup absurdly wide well before
-    // anything actually needed the room -- the text and bars never grow
-    // sideways, only the rings do.
-    readonly property int usageRings: root.dailyTarget !== null ? 3 : 2
-    Layout.minimumWidth: Math.max(Kirigami.Units.gridUnit * 19,
-                                  full.ringSize * full.usageRings + Kirigami.Units.gridUnit * (full.usageRings * 2))
-    Layout.preferredWidth: Math.max(Kirigami.Units.gridUnit * 21,
-                                    full.ringSize * full.usageRings + Kirigami.Units.gridUnit * (full.usageRings * 3))
+    // Fixed width based on the grid unit; wide enough for the compact cards
+    // (label + bar + percent + countdown, and token rows with icons).
+    Layout.minimumWidth: Kirigami.Units.gridUnit * 22
+    Layout.preferredWidth: Kirigami.Units.gridUnit * 26
     readonly property bool scrollable: Plasmoid.configuration.scrollableContent === true
     Layout.minimumHeight: full.scrollable ? Kirigami.Units.gridUnit * 4 : (mainColumn.implicitHeight + Kirigami.Units.smallSpacing * 2)
     Layout.preferredHeight: mainColumn.implicitHeight + Kirigami.Units.smallSpacing * 2
 
-    readonly property int ringSize: Math.round(56 * root.metricsScale)
-    // Same reasoning as the panel: the stroke grows more slowly than the ring,
-    // so a larger ring reads as finer rather than merely magnified.
-    readonly property int ringLineWidth: Math.max(3, Math.round(5 + (full.ringSize - 56) * 0.06))
     readonly property int barHeight: Math.round(6 * root.metricsScale)
+    // Shared label column for the compact provider cards (Claude and OpenCode).
+    readonly property real usageLabelWidth: Kirigami.Units.gridUnit * 5.5
 
     property var cardOrder: []
 
@@ -113,9 +106,9 @@ Item {
         switch (cardId) {
             case "account": return root.accountEmail !== "" || root.planName !== ""
             case "usage": return true
-            case "models": return root.modelUsage.length > 0 || root.modelLimits.length > 0
+            case "models": return false
             case "extra": return root.extraVisible
-            case "tokens": return root.tokenStats.length > 0
+            case "tokens": return root.hasTokenStats
             case "trend": return root.usageSamples.length >= 2
             case "installations": return root.installations.length > 0
             case "links": return root.parsedQuickLinks.length > 0
@@ -126,7 +119,6 @@ Item {
     property var cardComponents: ({
         "account": cardAccountComp,
         "usage": cardUsageComp,
-        "models": cardModelsComp,
         "extra": cardExtraComp,
         "tokens": cardTokensComp,
         "trend": cardTrendComp,
@@ -162,11 +154,11 @@ Item {
                     visible: root.accountEmail !== ""
                     Layout.fillWidth: true
                     PlasmaComponents.Label { text: i18n.tr("Email"); opacity: 0.65 }
-                    Item { Layout.fillWidth: true }
                     PlasmaComponents.Label {
                         text: root.accountEmail
                         elide: Text.ElideRight
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         horizontalAlignment: Text.AlignRight
                     }
                 }
@@ -175,11 +167,11 @@ Item {
                     visible: root.planName !== ""
                     Layout.fillWidth: true
                     PlasmaComponents.Label { text: i18n.tr("Plan"); opacity: 0.65 }
-                    Item { Layout.fillWidth: true }
                     PlasmaComponents.Label {
                         text: root.planName
                         elide: Text.ElideRight
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         horizontalAlignment: Text.AlignRight
                     }
                 }
@@ -189,167 +181,93 @@ Item {
 
     Component {
         id: cardUsageComp
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.mediumSpacing
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: Kirigami.Units.cornerRadius
-                color: full.cardColor
-                implicitHeight: sessionCol.implicitHeight + Kirigami.Units.mediumSpacing * 2
-
-                ColumnLayout {
-                    id: sessionCol
-                    anchors.fill: parent
-                    anchors.margins: Kirigami.Units.mediumSpacing
-                    spacing: Kirigami.Units.smallSpacing
-
-                    UsageRing {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: full.ringSize; Layout.preferredHeight: full.ringSize
-                        percent: root.shown(root.sessionUsagePercent)
-                        ringColor: root.getUsageColor(root.sessionUsagePercent, root.useTimeAware ? root.sessionTimePct : undefined, root.sessionSeverity)
-                        markerRel: root.useTimeAware && root.sessionTimePct >= 0 ? root.shownTime(root.sessionTimePct) / 100 : -1
-                        lineWidth: full.ringLineWidth; showPercentSign: true; fontScale: 0.22
-                    }
-                    PlasmaComponents.Label {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: i18n.tr("Session (5hr)") + (root.sessionActive ? " ●" : "")
-                        font.bold: true; font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                    }
-                    PlasmaComponents.Label {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        visible: root.sessionIdle || (root.sessionResetTime !== null && root.formatTimeRemaining(root.sessionResetTime) !== "")
-                        text: root.sessionResetTime === null ? i18n.tr("Not started")
-                            : i18n.tr("resets in") + " " + root.formatTimeRemaining(root.sessionResetTime)
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        opacity: 0.65; elide: Text.ElideRight
-                    }
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: Kirigami.Units.cornerRadius
-                color: full.cardColor
-                implicitHeight: weeklyCol.implicitHeight + Kirigami.Units.mediumSpacing * 2
-
-                ColumnLayout {
-                    id: weeklyCol
-                    anchors.fill: parent
-                    anchors.margins: Kirigami.Units.mediumSpacing
-                    spacing: Kirigami.Units.smallSpacing
-
-                    UsageRing {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: full.ringSize; Layout.preferredHeight: full.ringSize
-                        percent: root.shown(root.weeklyUsagePercent)
-                        ringColor: root.getUsageColor(root.weeklyUsagePercent, root.useTimeAware ? root.weeklyTimePct : undefined, root.weeklySeverity)
-                        markerRel: root.useTimeAware && root.weeklyTimePct >= 0 ? root.shownTime(root.weeklyTimePct) / 100 : -1
-                        lineWidth: full.ringLineWidth; showPercentSign: true; fontScale: 0.22
-                    }
-                    PlasmaComponents.Label {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: i18n.tr("Weekly (7day)") + (root.weeklyActive ? " ●" : "")
-                        font.bold: true; font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                    }
-                    PlasmaComponents.Label {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        visible: root.weeklyResetTime !== null && root.formatTimeRemaining(root.weeklyResetTime) !== ""
-                        text: i18n.tr("resets in") + " " + root.formatTimeRemaining(root.weeklyResetTime)
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        opacity: 0.65; elide: Text.ElideRight
-                    }
-                }
-            }
-
-            Rectangle {
-                visible: root.dailyTarget !== null
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: Kirigami.Units.cornerRadius
-                color: full.cardColor
-                implicitHeight: todayCol.implicitHeight + Kirigami.Units.mediumSpacing * 2
-
-                ColumnLayout {
-                    id: todayCol
-                    anchors.fill: parent
-                    anchors.margins: Kirigami.Units.mediumSpacing
-                    spacing: Kirigami.Units.smallSpacing
-
-                    UsageRing {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: full.ringSize; Layout.preferredHeight: full.ringSize
-                        percent: root.dailyTargetShown
-                        centerText: root.dailyTargetIdle ? root.dailyTargetNumber : ""
-                        ringColor: root.dailyTargetColor
-                        lineWidth: full.ringLineWidth; showPercentSign: true; fontScale: 0.22
-                    }
-                    PlasmaComponents.Label {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: i18n.tr("Today")
-                        font.bold: true; font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                    }
-                    PlasmaComponents.Label {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        text: root.dailyTarget ? i18n.tr("Target:") + " " + Math.round(root.dailyTarget.target) + "%" : ""
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        opacity: 0.65; wrapMode: Text.Wrap
-                    }
-                }
-            }
-        }
-    }
-
-    Component {
-        id: cardModelsComp
         Rectangle {
-            visible: root.modelUsage.length > 0 || root.modelLimits.length > 0
+            visible: true
             Layout.fillWidth: true
             radius: Kirigami.Units.cornerRadius
             color: full.cardColor
-            implicitHeight: visible ? modelInner.implicitHeight + Kirigami.Units.mediumSpacing * 2 : 0
+            implicitHeight: visible ? usageInner.implicitHeight + Kirigami.Units.mediumSpacing * 2 : 0
 
             ColumnLayout {
-                id: modelInner
+                id: usageInner
                 anchors.fill: parent
                 anchors.margins: Kirigami.Units.mediumSpacing
                 spacing: Kirigami.Units.smallSpacing
 
-                PlasmaComponents.Label {
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1; font.capitalization: Font.AllUppercase
-                    font.letterSpacing: 1.2; font.bold: true; opacity: 0.55
-                    text: i18n.tr("By Model (Weekly)")
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Icon {
+                        source: (Plasmoid.configuration.panelIcon || "claude") === "tile"
+                            ? Qt.resolvedUrl("../icons/claude-tile.svg")
+                            : Qt.resolvedUrl("../icons/claude.svg")
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                    }
+                    PlasmaComponents.Label {
+                        text: i18n.tr("Claude Code")
+                        font.bold: true
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    }
+                }
+
+                ModelRow {
+                    label: i18n.tr("Session (5hr)") + (root.sessionActive ? " ●" : "")
+                    labelWidth: full.usageLabelWidth
+                    percent: root.shown(root.sessionUsagePercent)
+                    barColor: root.getUsageColor(root.sessionUsagePercent,
+                        root.useTimeAware ? root.sessionTimePct : undefined, root.sessionSeverity)
+                    barHeight: full.barHeight
+                    note: root.sessionIdle || root.sessionResetTime === null
+                        ? i18n.tr("Not started")
+                        : root.formatTimeRemaining(root.sessionResetTime)
+                    opacity: root.isStale ? 0.6 : 1.0
+                }
+
+                ModelRow {
+                    label: i18n.tr("Weekly (7day)") + (root.weeklyActive ? " ●" : "")
+                    labelWidth: full.usageLabelWidth
+                    percent: root.shown(root.weeklyUsagePercent)
+                    barColor: root.getUsageColor(root.weeklyUsagePercent,
+                        root.useTimeAware ? root.weeklyTimePct : undefined, root.weeklySeverity)
+                    barHeight: full.barHeight
+                    note: root.weeklyResetTime !== null
+                        ? root.formatTimeRemaining(root.weeklyResetTime) : ""
+                    opacity: root.isStale ? 0.6 : 1.0
                 }
 
                 Repeater {
                     model: root.modelUsage.length > 0 ? root.modelUsage : root.modelLimits
+
                     delegate: ModelRow {
                         required property var modelData
-                        label: root.modelUsage.length > 0 ? modelData.name : modelData.label + (modelData.isActive ? " ●" : "")
-                        note: root.modelUsage.length > 0 ? "" : root.limitResetNote(modelData)
+                        label: root.modelUsage.length > 0
+                            ? modelData.name
+                            : modelData.label + (modelData.isActive ? " ●" : "")
+                        labelWidth: full.usageLabelWidth
                         percent: root.shown(modelData.percent)
                         barColor: (root.modelUsage.length > 0 && modelData.key === "fable")
-                            ? "#D97757" : root.getUsageColor(modelData.percent, root.useTimeAware ? root.weeklyTimePct : undefined, modelData.severity)
+                            ? "#D97757"
+                            : root.getUsageColor(modelData.percent,
+                                root.useTimeAware ? root.weeklyTimePct : undefined, modelData.severity)
                         barHeight: full.barHeight
+                        note: root.modelUsage.length > 0 ? "" : root.limitResetNote(modelData)
+                        opacity: root.isStale ? 0.6 : 1.0
                     }
                 }
 
-                PlasmaComponents.Label {
-                    visible: root.modelUsage.length > 0
-                    text: i18n.tr("Other models aren't reported by the API yet")
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1
-                    font.italic: true; opacity: 0.45
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                ModelRow {
+                    visible: root.dailyTarget !== null
+                    label: i18n.tr("Today")
+                    labelWidth: full.usageLabelWidth
+                    percent: root.dailyTargetShown
+                    percentText: root.dailyTargetText
+                    barColor: root.dailyTargetColor
+                    barHeight: full.barHeight
+                    note: root.dailyTarget
+                        ? i18n.tr("Target:") + " " + Math.round(root.dailyTarget.target) + "%" : ""
+                    opacity: root.isStale ? 0.6 : 1.0
                 }
             }
         }
@@ -403,7 +321,7 @@ Item {
     Component {
         id: cardTokensComp
         Rectangle {
-            visible: root.tokenStats.length > 0
+            visible: root.hasTokenStats
             Layout.fillWidth: true
             radius: Kirigami.Units.cornerRadius
             color: full.cardColor
@@ -418,23 +336,60 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     PlasmaComponents.Label {
+                        text: i18n.tr("Today's Tokens")
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1; font.capitalization: Font.AllUppercase
                         font.letterSpacing: 1.2; font.bold: true; opacity: 0.55
-                        text: i18n.tr("Today's Tokens")
                     }
-                    Item { Layout.fillWidth: true }
                     PlasmaComponents.Label { text: i18n.tr("local logs"); font.pixelSize: Kirigami.Theme.smallFont.pixelSize; opacity: 0.55 }
                 }
 
                 Repeater {
-                    model: root.tokenStats
+                    model: root.tokenStatsAll
                     delegate: RowLayout {
+                        id: tokenRow
                         required property var modelData
-                        Layout.fillWidth: true; spacing: Kirigami.Units.smallSpacing
-                        PlasmaComponents.Label { text: modelData.name; Layout.preferredWidth: Kirigami.Units.gridUnit * 4; elide: Text.ElideRight }
-                        Item { Layout.fillWidth: true }
-                        PlasmaComponents.Label { text: root.formatTokens(modelData.output) + " " + i18n.tr("out"); font.pixelSize: Kirigami.Theme.smallFont.pixelSize; opacity: 0.55 }
-                        PlasmaComponents.Label { text: root.formatTokens(modelData.total); font.bold: true; Layout.preferredWidth: Kirigami.Units.gridUnit * 3; horizontalAlignment: Text.AlignRight }
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Kirigami.Icon {
+                            source: modelData.isOpenCode
+                                ? Qt.resolvedUrl("../icons/opencode.svg")
+                                : Qt.resolvedUrl("../icons/claude.svg")
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+                        PlasmaComponents.Label {
+                            text: modelData.name
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
+                        }
+                        PlasmaComponents.Label {
+                            visible: modelData.isOpenCode && modelData.provider !== ""
+                                && tokenRow.width >= Kirigami.Units.gridUnit * 18
+                            text: modelData.provider
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            opacity: 0.55
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: Kirigami.Units.gridUnit * 6
+                            Layout.minimumWidth: 0
+                        }
+                        PlasmaComponents.Label {
+                            text: root.formatTokens(modelData.output) + " " + i18n.tr("out")
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            opacity: 0.55
+                            horizontalAlignment: Text.AlignRight
+                        }
+                        PlasmaComponents.Label {
+                            text: root.formatTokens(modelData.total)
+                            font.bold: true
+                            horizontalAlignment: Text.AlignRight
+                        }
                     }
                 }
             }
@@ -459,11 +414,13 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     PlasmaComponents.Label {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1; font.capitalization: Font.AllUppercase
                         font.letterSpacing: 1.2; font.bold: true; opacity: 0.55
                         text: i18n.tr("7-day trend")
                     }
-                    Item { Layout.fillWidth: true }
                     PlasmaComponents.Label { text: i18n.tr("weekly usage"); font.pixelSize: Kirigami.Theme.smallFont.pixelSize; opacity: 0.55 }
                 }
 
@@ -495,15 +452,21 @@ Item {
                 PlasmaComponents.Label {
                     font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1; font.capitalization: Font.AllUppercase
                     font.letterSpacing: 1.2; font.bold: true; opacity: 0.55
-                    text: "Claude Code"
+                    text: i18n.tr("Claude Code")
                 }
                 Repeater {
                     model: root.installations
                     delegate: RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
-                        PlasmaComponents.Label { text: modelData.name; opacity: 0.65 }
-                        Item { Layout.fillWidth: true }
+                        spacing: Kirigami.Units.smallSpacing
+                        PlasmaComponents.Label {
+                            text: modelData.name
+                            opacity: 0.65
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
+                        }
                         PlasmaComponents.Label { text: modelData.version }
                     }
                 }
@@ -592,7 +555,7 @@ Item {
             }
 
             PlasmaComponents.Label {
-                text: i18n.tr("Claude Usage")
+                text: i18n.tr("AI Usage")
                 font.bold: true
                 font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.25
             }
@@ -603,15 +566,24 @@ Item {
 
             Rectangle {
                 visible: root.planName !== ""
-                Layout.preferredWidth: planLabel.implicitWidth + Kirigami.Units.largeSpacing
+                Layout.preferredWidth: Math.min(planLabel.implicitWidth + Kirigami.Units.smallSpacing * 2,
+                    Kirigami.Units.gridUnit * 10)
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 10
+                Layout.minimumWidth: 0
                 Layout.preferredHeight: planLabel.implicitHeight + Kirigami.Units.smallSpacing
                 radius: height / 2
                 color: Qt.alpha(full.accent, 0.18)
 
                 PlasmaComponents.Label {
                     id: planLabel
-                    anchors.centerIn: parent
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: Kirigami.Units.smallSpacing
+                    anchors.rightMargin: Kirigami.Units.smallSpacing
                     text: root.planName
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
                     font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                     font.bold: true; color: full.accent
                 }
@@ -622,8 +594,10 @@ Item {
         Flickable {
             id: cardFlickable
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.fillHeight: full.scrollable
             Layout.preferredHeight: scrollContent.implicitHeight
+            contentWidth: scrollContent.width
             contentHeight: scrollContent.implicitHeight
             clip: true
             interactive: contentHeight > height
@@ -657,12 +631,12 @@ Item {
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: Qt.alpha(Kirigami.Theme.negativeTextColor, 0.12)
-                    implicitHeight: errorColumn.implicitHeight + Kirigami.Units.largeSpacing * 2
+                    implicitHeight: errorColumn.implicitHeight + Kirigami.Units.mediumSpacing * 2
 
                     ColumnLayout {
                         id: errorColumn
                         anchors.fill: parent
-                        anchors.margins: Kirigami.Units.largeSpacing
+                        anchors.margins: Kirigami.Units.mediumSpacing
                         spacing: Kirigami.Units.smallSpacing
 
                         PlasmaComponents.Label {
@@ -705,12 +679,12 @@ Item {
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: Qt.alpha(Kirigami.Theme.neutralTextColor, 0.12)
-                    implicitHeight: cardNetErrorLabel.implicitHeight + Kirigami.Units.largeSpacing * 2
+                    implicitHeight: cardNetErrorLabel.implicitHeight + Kirigami.Units.mediumSpacing * 2
 
                     PlasmaComponents.Label {
                         id: cardNetErrorLabel
                         anchors.fill: parent
-                        anchors.margins: Kirigami.Units.largeSpacing
+                        anchors.margins: Kirigami.Units.mediumSpacing
                         text: "⚠ " + i18n.tr("Network error - showing cached data")
                         color: Kirigami.Theme.neutralTextColor
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize
@@ -723,12 +697,12 @@ Item {
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: Qt.alpha(Kirigami.Theme.negativeTextColor, 0.12)
-                    implicitHeight: tokenErrorColumn.implicitHeight + Kirigami.Units.largeSpacing * 2
+                    implicitHeight: tokenErrorColumn.implicitHeight + Kirigami.Units.mediumSpacing * 2
 
                     ColumnLayout {
                         id: tokenErrorColumn
                         anchors.fill: parent
-                        anchors.margins: Kirigami.Units.largeSpacing
+                        anchors.margins: Kirigami.Units.mediumSpacing
                         spacing: Kirigami.Units.smallSpacing
 
                         PlasmaComponents.Label {
@@ -757,12 +731,12 @@ Item {
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: Qt.alpha(Kirigami.Theme.negativeTextColor, 0.12)
-                    implicitHeight: rateLimitColumn.implicitHeight + Kirigami.Units.largeSpacing * 2
+                    implicitHeight: rateLimitColumn.implicitHeight + Kirigami.Units.mediumSpacing * 2
 
                     ColumnLayout {
                         id: rateLimitColumn
                         anchors.fill: parent
-                        anchors.margins: Kirigami.Units.largeSpacing
+                        anchors.margins: Kirigami.Units.mediumSpacing
                         spacing: Kirigami.Units.smallSpacing
 
                         PlasmaComponents.Label {
@@ -789,14 +763,17 @@ Item {
                         id: cardWrapper
                         required property var modelData
                         required property int index
+                        // Tokens can contain OpenCode rows when Claude is hidden.
+                        readonly property bool cardAllowed: modelData.id === "tokens"
+                            ? root.hasTokenStats : root.claudeShown
 
                         Layout.fillWidth: true
                         implicitHeight: cardContent.item ? cardContent.item.implicitHeight : 0
-                        visible: root.claudeShown && modelData.enabled !== false && full.isCardContentVisible(modelData.id)
+                        visible: cardAllowed && modelData.enabled !== false && full.isCardContentVisible(modelData.id)
 
                         Loader {
                             id: cardContent
-                            active: root.claudeShown && cardWrapper.modelData.enabled !== false
+                            active: cardWrapper.cardAllowed && cardWrapper.modelData.enabled !== false
                             anchors.left: parent.left
                             anchors.right: parent.right
                             sourceComponent: full.cardComponents[cardWrapper.modelData.id] || null
@@ -838,6 +815,7 @@ Item {
                             PlasmaComponents.Label {
                                 visible: root.opencode.workspaceName !== ""
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 text: root.opencode.workspaceName
                                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                                 opacity: 0.65
@@ -851,11 +829,12 @@ Item {
                             delegate: ModelRow {
                                 required property var modelData
                                 label: modelData.label
-                                labelWidth: Kirigami.Units.gridUnit * 6
+                                labelWidth: full.usageLabelWidth
                                 percent: root.shown(modelData.percent)
                                 barColor: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
                                 barHeight: full.barHeight
                                 note: root.opencodeMeterNote(modelData)
+                                opacity: root.opencode.isStale ? 0.6 : 1.0
                             }
                         }
 
@@ -875,17 +854,19 @@ Item {
                             delegate: ModelRow {
                                 required property var modelData
                                 label: root.formatUsd(modelData.spentUsd) + " / " + root.formatUsd(modelData.limitUsd)
-                                labelWidth: Kirigami.Units.gridUnit * 6
+                                labelWidth: full.usageLabelWidth
                                 percent: modelData.percent
                                 barColor: root.getUsageColor(modelData.percent)
                                 barHeight: full.barHeight
                                 note: root.opencodeMeterNote(modelData)
+                                opacity: root.opencode.isStale ? 0.6 : 1.0
                             }
                         }
 
                         PlasmaComponents.Label {
                             visible: root.opencode.isStale
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             wrapMode: Text.WordWrap
                             text: "⚠ " + (root.opencode.errorMsg !== ""
                                 ? root.opencode.errorMsg
@@ -914,79 +895,105 @@ Item {
                     font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                     color: Kirigami.Theme.neutralTextColor
                     font.italic: true
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                    wrapMode: Text.WordWrap
                 }
 
                 // ===== Footer =====
-                RowLayout {
-                    id: footerRow
+                ColumnLayout {
+                    id: footerCol
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: Kirigami.Units.smallSpacing
 
-                    Rectangle {
+                    // Each update pill gets its own line so two pills can never
+                    // squeeze the status/Refresh row or overlap the status text.
+                    RowLayout {
                         visible: root.claudeShown && root.updateAvailable
-                        Layout.preferredWidth: updateLabel.implicitWidth + Kirigami.Units.largeSpacing
-                        Layout.preferredHeight: updateLabel.implicitHeight + Kirigami.Units.smallSpacing
-                        radius: height / 2
-                        color: Qt.alpha(full.accent, 0.18)
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
 
-                        PlasmaComponents.Label {
-                            id: updateLabel
-                            anchors.centerIn: parent
-                            text: "⬆ Claude Code " + root.latestVersion + " " + i18n.tr("available")
-                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                            font.bold: true; color: full.accent
-                        }
+                        Rectangle {
+                            Layout.preferredWidth: Math.min(updateLabel.implicitWidth + Kirigami.Units.largeSpacing,
+                                footerCol.width)
+                            Layout.maximumWidth: footerCol.width
+                            Layout.preferredHeight: updateLabel.implicitHeight + Kirigami.Units.smallSpacing
+                            radius: height / 2
+                            color: Qt.alpha(full.accent, 0.18)
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.launchInTerminal("claude update")
+                            PlasmaComponents.Label {
+                                id: updateLabel
+                                anchors.centerIn: parent
+                                text: "⬆ Claude Code " + root.latestVersion + " " + i18n.tr("available")
+                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                font.bold: true; color: full.accent
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.launchInTerminal("claude update")
+                            }
                         }
+                        Item { Layout.fillWidth: true }
                     }
 
                     // Widget update: green pill, opens "Get New Widgets"
-                    Rectangle {
+                    RowLayout {
                         visible: root.widgetUpdateAvailable
-                        Layout.preferredWidth: widgetUpdateLabel.implicitWidth + Kirigami.Units.largeSpacing
-                        Layout.preferredHeight: widgetUpdateLabel.implicitHeight + Kirigami.Units.smallSpacing
-                        radius: height / 2
-                        color: Qt.alpha(Kirigami.Theme.positiveTextColor, widgetUpdateMouse.containsMouse ? 0.3 : 0.18)
-
-                        PlasmaComponents.Label {
-                            id: widgetUpdateLabel
-                            anchors.centerIn: parent
-                            text: "⬆ " + i18n.tr("Widget update") + " " + root.widgetLatestVersion
-                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                            font.bold: true
-                            color: Kirigami.Theme.positiveTextColor
-                        }
-
-                        MouseArea {
-                            id: widgetUpdateMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.openWidgetUpdates()
-                        }
-                    }
-
-                    // fillWidth + minimumWidth 0 so the status text can actually
-                    // elide. Without it the row's minimum width grows with the
-                    // text ("Updated 3m ago · Next update in 2m") and pushes the
-                    // whole card column past the popup edge, where clip cuts it off.
-                    PlasmaComponents.Label {
-                        text: full.statusText
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        opacity: 0.65; elide: Text.ElideRight
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
+
+                        Rectangle {
+                            Layout.preferredWidth: Math.min(widgetUpdateLabel.implicitWidth + Kirigami.Units.largeSpacing,
+                                footerCol.width)
+                            Layout.maximumWidth: footerCol.width
+                            Layout.preferredHeight: widgetUpdateLabel.implicitHeight + Kirigami.Units.smallSpacing
+                            radius: height / 2
+                            color: Qt.alpha(Kirigami.Theme.positiveTextColor, widgetUpdateMouse.containsMouse ? 0.3 : 0.18)
+
+                            PlasmaComponents.Label {
+                                id: widgetUpdateLabel
+                                anchors.centerIn: parent
+                                text: "⬆ " + i18n.tr("Widget update") + " " + root.widgetLatestVersion
+                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                font.bold: true
+                                color: Kirigami.Theme.positiveTextColor
+                            }
+
+                            MouseArea {
+                                id: widgetUpdateMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.openWidgetUpdates()
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
                     }
 
-                    PlasmaComponents.ToolButton {
-                        icon.name: "view-refresh"
-                        text: i18n.tr("Refresh")
-                        onClicked: root.refresh()
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: Kirigami.Units.smallSpacing
+
+                        // fillWidth + minimumWidth 0 so the status text can elide
+                        // instead of overflowing or overlapping the Refresh button.
+                        PlasmaComponents.Label {
+                            text: full.statusText
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            opacity: 0.65; elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                        }
+
+                        PlasmaComponents.ToolButton {
+                            icon.name: "view-refresh"
+                            text: i18n.tr("Refresh")
+                            Layout.fillWidth: false
+                            Layout.minimumWidth: implicitWidth
+                            onClicked: root.refresh()
+                        }
                     }
                 }
             }

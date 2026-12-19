@@ -19,7 +19,6 @@ QtObject {
         "en_US": {
             "weekly usage": "weekly usage",
             "Token Stats (Today)": "Token Stats (Today)",
-            "Claude Usage": "Claude Usage",
             "Session (5hr)": "Session (5hr)",
             "Weekly (7day)": "Weekly (7day)",
             "By Model (Weekly)": "By Model (Weekly)",
@@ -213,12 +212,12 @@ QtObject {
             "Tile": "Tile",
             "Show only the primary provider (others on hover)": "Show only the primary provider (others on hover)",
             "Primary provider": "Primary provider",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "hu_HU": {
             "weekly usage": "heti használat",
             "Token Stats (Today)": "Token statisztika (ma)",
-            "Claude Usage": "Claude használat",
             "Session (5hr)": "Munkamenet (5 óra)",
             "Weekly (7day)": "Heti (7 nap)",
             "By Model (Weekly)": "Modell szerint (Heti)",
@@ -412,13 +411,13 @@ QtObject {
             "Tile": "Csempe",
             "Show only the primary provider (others on hover)": "Csak az elsődleges szolgáltató megjelenítése (a többiek rámutatáskor)",
             "Primary provider": "Elsődleges szolgáltató",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "de_DE": {
             "weekly usage": "wöchentliche Nutzung",
             "Colors": "Farben",
             "Token Stats (Today)": "Token-Statistik (heute)",
-            "Claude Usage": "Claude Nutzung",
             "Session (5hr)": "Sitzung (5 Std)",
             "Weekly (7day)": "Wöchentlich (7 Tage)",
             "By Model (Weekly)": "Nach Modell (Wöchentlich)",
@@ -604,13 +603,13 @@ QtObject {
             "Tile": "Kachel",
             "Show only the primary provider (others on hover)": "Nur den primären Anbieter anzeigen (andere bei Hover)",
             "Primary provider": "Primärer Anbieter",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "fr_FR": {
             "weekly usage": "utilisation hebdomadaire",
             "Colors": "Couleurs",
             "Token Stats (Today)": "Statistiques de tokens (aujourd'hui)",
-            "Claude Usage": "Utilisation Claude",
             "Session (5hr)": "Session (5h)",
             "Weekly (7day)": "Hebdomadaire (7j)",
             "By Model (Weekly)": "Par modèle (Hebdo)",
@@ -796,13 +795,13 @@ QtObject {
             "Tile": "Tuile",
             "Show only the primary provider (others on hover)": "Afficher uniquement le fournisseur principal (les autres au survol)",
             "Primary provider": "Fournisseur principal",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "es_ES": {
             "weekly usage": "uso semanal",
             "Colors": "Colores",
             "Token Stats (Today)": "Estadísticas de tokens (hoy)",
-            "Claude Usage": "Uso de Claude",
             "Session (5hr)": "Sesión (5h)",
             "Weekly (7day)": "Semanal (7 días)",
             "By Model (Weekly)": "Por modelo (Semanal)",
@@ -988,13 +987,13 @@ QtObject {
             "Tile": "Mosaico",
             "Show only the primary provider (others on hover)": "Mostrar solo el proveedor principal (los demás al pasar el cursor)",
             "Primary provider": "Proveedor principal",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "it_IT": {
             "weekly usage": "utilizzo settimanale",
             "Colors": "Colori",
             "Token Stats (Today)": "Statistiche token (oggi)",
-            "Claude Usage": "Utilizzo Claude",
             "Session (5hr)": "Sessione (5h)",
             "Weekly (7day)": "Settimanale (7gg)",
             "By Model (Weekly)": "Per modello (Settimanale)",
@@ -1180,14 +1179,14 @@ QtObject {
             "Tile": "Piastrella",
             "Show only the primary provider (others on hover)": "Mostra solo il provider principale (gli altri al passaggio del mouse)",
             "Primary provider": "Provider principale",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "pt_BR": {
             "These options apply only when the widget is in a panel.": "Estas opções só valem quando o widget está num painel.",
             "weekly usage": "uso semanal",
             "Colors": "Cores",
             "Token Stats (Today)": "Estatísticas de tokens (hoje)",
-            "Claude Usage": "Uso do Claude",
             "Session (5hr)": "Sessão (5h)",
             "Weekly (7day)": "Semanal (7 dias)",
             "By Model (Weekly)": "Por modelo (Semanal)",
@@ -1372,13 +1371,13 @@ QtObject {
             "Tile": "Bloco",
             "Show only the primary provider (others on hover)": "Mostrar apenas o provedor principal (os outros ao passar o mouse)",
             "Primary provider": "Provedor principal",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "ru_RU": {
             "weekly usage": "недельное использование",
             "Colors": "Цвета",
             "Token Stats (Today)": "Статистика токенов (сегодня)",
-            "Claude Usage": "Использование Claude",
             "Session (5hr)": "Сессия (5ч)",
             "Weekly (7day)": "Неделя (7 дней)",
             "By Model (Weekly)": "По модели (Неделя)",
@@ -1564,13 +1563,13 @@ QtObject {
             "Tile": "Плитка",
             "Show only the primary provider (others on hover)": "Показывать только основного провайдера (остальные при наведении)",
             "Primary provider": "Основной провайдер",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "pl_PL": {
             "weekly usage": "tygodniowe użycie",
             "Colors": "Kolory",
             "Token Stats (Today)": "Statystyki tokenów (dzisiaj)",
-            "Claude Usage": "Użycie Claude",
             "Session (5hr)": "Sesja (5h)",
             "Weekly (7day)": "Tygodniowo (7 dni)",
             "By Model (Weekly)": "Wg modelu (Tygodniowo)",
@@ -1756,13 +1755,13 @@ QtObject {
             "Tile": "Kafelek",
             "Show only the primary provider (others on hover)": "Pokazuj tylko głównego dostawcę (pozostałych po najechaniu)",
             "Primary provider": "Główny dostawca",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "nl_NL": {
             "weekly usage": "wekelijks gebruik",
             "Colors": "Kleuren",
             "Token Stats (Today)": "Tokenstatistieken (vandaag)",
-            "Claude Usage": "Claude Gebruik",
             "Session (5hr)": "Sessie (5u)",
             "Weekly (7day)": "Wekelijks (7 dagen)",
             "By Model (Weekly)": "Per model (Wekelijks)",
@@ -1948,13 +1947,13 @@ QtObject {
             "Tile": "Tegel",
             "Show only the primary provider (others on hover)": "Alleen de primaire aanbieder tonen (overige bij hover)",
             "Primary provider": "Primaire aanbieder",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "tr_TR": {
             "weekly usage": "haftalık kullanım",
             "Colors": "Renkler",
             "Token Stats (Today)": "Jeton istatistikleri (bugün)",
-            "Claude Usage": "Claude Kullanımı",
             "Session (5hr)": "Oturum (5sa)",
             "Weekly (7day)": "Haftalık (7 gün)",
             "By Model (Weekly)": "Modele göre (Haftalık)",
@@ -2140,13 +2139,13 @@ QtObject {
             "Tile": "Kutucuk",
             "Show only the primary provider (others on hover)": "Yalnızca birincil sağlayıcıyı göster (diğerleri üzerine gelince)",
             "Primary provider": "Birincil sağlayıcı",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "ja_JP": {
             "weekly usage": "週間使用量",
             "Colors": "色",
             "Token Stats (Today)": "トークン統計（今日）",
-            "Claude Usage": "Claude 使用状況",
             "Session (5hr)": "セッション (5時間)",
             "Weekly (7day)": "週間 (7日)",
             "By Model (Weekly)": "モデル別 (週間)",
@@ -2332,13 +2331,13 @@ QtObject {
             "Tile": "タイル",
             "Show only the primary provider (others on hover)": "プライマリプロバイダーのみ表示 (他はホバーで表示)",
             "Primary provider": "プライマリプロバイダー",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "ko_KR": {
             "weekly usage": "주간 사용량",
             "Colors": "색상",
             "Token Stats (Today)": "토큰 통계 (오늘)",
-            "Claude Usage": "Claude 사용량",
             "Session (5hr)": "세션 (5시간)",
             "Weekly (7day)": "주간 (7일)",
             "By Model (Weekly)": "모델별 (주간)",
@@ -2524,13 +2523,13 @@ QtObject {
             "Tile": "타일",
             "Show only the primary provider (others on hover)": "기본 제공자만 표시 (나머지는 마우스 오버 시)",
             "Primary provider": "기본 제공자",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "zh_CN": {
             "weekly usage": "每周使用量",
             "Colors": "颜色",
             "Token Stats (Today)": "令牌统计（今日）",
-            "Claude Usage": "Claude 使用情况",
             "Session (5hr)": "会话 (5小时)",
             "Weekly (7day)": "每周 (7天)",
             "By Model (Weekly)": "按模型 (每周)",
@@ -2716,13 +2715,13 @@ QtObject {
             "Tile": "磁贴",
             "Show only the primary provider (others on hover)": "仅显示主要提供商（其他在悬停时显示）",
             "Primary provider": "主要提供商",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         },
         "zh_TW": {
             "weekly usage": "每週使用量",
             "Colors": "顏色",
             "Token Stats (Today)": "權杖統計（今日）",
-            "Claude Usage": "Claude 使用狀況",
             "Session (5hr)": "工作階段 (5小時)",
             "Weekly (7day)": "每週 (7天)",
             "By Model (Weekly)": "依模型 (每週)",
@@ -2908,7 +2907,8 @@ QtObject {
             "Tile": "磁磚",
             "Show only the primary provider (others on hover)": "僅顯示主要提供者（其他在懸停時顯示）",
             "Primary provider": "主要提供者",
-            "Claude": "Claude"
+            "Claude": "Claude",
+            "Claude Code": "Claude Code"
         }
     })
 
