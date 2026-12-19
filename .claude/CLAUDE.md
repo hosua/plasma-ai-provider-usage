@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This is a KDE Plasma 6 widget that displays Claude Code usage statistics (session and weekly limits) in the taskbar.
+This is a KDE Plasma 6 widget that displays Claude Code usage statistics (session and weekly limits) in the taskbar, optionally alongside OpenCode Go usage (rolling/weekly/monthly limits).
 
 ## Architecture
 
@@ -13,21 +13,26 @@ The widget is **pure QML** plus one shell script:
 3. **Config folder**: the `credentialsPath` setting ("Claude config folder") is only handed to the `claude` processes as `CLAUDE_CONFIG_DIR` and used for the `projects/` token-stats scan. Build commands with the helpers in `main.qml` (`claudeDirExpr()`, `claudeDirEnvPrefix()`), which fall back to `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. A trailing `.credentials.json` in an old value is stripped. User-supplied paths must go through `shQuotePath()`.
 4. **Runner commands are constant**: `usagePollCmd`, `usageForceCmd`, `usageAuthCmd` in `main.qml` change only with the folder and proxy settings. `usageRunner` is a one-shot DataSource (interval 0) with an in-flight guard; `authWatcher` is polled only while signed out and changes state through `Qt.callLater` (#32).
 5. **Cache**: `CacheStore.qml` keeps the last usage data in LocalStorage (SQLite), loaded through a Loader because the module can be missing (Debian/Ubuntu); without it the hidden `usageCache` config entry is used. Never write it with a shell command — see `AGENTS.md` on constant executable commands.
-6. **UI**: Standard Plasma/Kirigami components
+6. **OpenCode Go (second provider)**: `contents/scripts/opencode_usage.sh` runs `opencode api experimental.usage.limits` (CLI only, never reads OpenCode auth/credential files or calls its HTTP API with a token) and prints `NOCLI` / `CLI <path>` / `LIMITS <json>` / `SIGNEDOUT` / `ERROR <msg>` / `STATUS <n>`. It has `poll`, `poll-quick` (skips the `bash -lc` login-shell lookup, used for NOCLI re-checks) and `which` modes, keeps its stderr temp file in a private mode-700 `$XDG_RUNTIME_DIR/opencode-usage-widget` (else `/tmp/opencode-usage-widget-<uid>`) folder, and sanitises/redacts every raw error line. `contents/ui/OpenCodeProvider.qml` (instantiated once in `main.qml`, exposed as `root.opencode`) uses `providerEnabled`/`runState` (not `enabled`/`state`), owns one declared one-shot executable DataSource (interval 0, `connectedSources: []`, connected per run and disconnected + watchdog stopped in `onNewData`, 120 s watchdog longer than the script's worst case) with the constant commands `usageCmd` / `usageQuickCmd`, parses with `parseOpenCodeRun()`, and sends threshold notifications controlled by `opencodeNotifications` only while enabled and `usageShown` (not process-hidden). It exposes `configured`, `runState`, rolling/weekly/monthly percent/resetsAt/limited, budgets, workspaceName, usageUrl, errorMsg, `isStale` (keeps the last good data on error/timeout) and `lastUpdated`; `configured` is true only for `runState === "ok"` with the CLI found (a `nogo` account is not configured). Refresh interval defaults to 60 s (min 30); after `nocli` it backs off to 10 min with `poll-quick`, after `signedout`/`nogo` to 5 min; Refresh and settings changes trigger a full poll. It does not poll while `opencodeEnabled` is false.
+7. **Provider visibility**: `claudeConfigured` is true unless the Claude CLI is missing or signed out (a custom `baseUrl` counts as configured). `opencodeConfiguredShown = opencodeEnabled && opencode.configured`; `claudeShown = claudeConfigured || !opencodeConfiguredShown` (so a process-hidden OpenCode keeps Claude's fallback based on configuration). `opencodeConfiguredShown` feeds `opencodeUsageShown` (requires `always` or `opencodeRunning`) and `opencodeIconShown` (`hide_usage` keeps the icon while not running; `fully_hidden` hides the group). `opencodeProcessVisibility` is `always`/`hide_usage`/`fully_hidden`: `hide_usage` hides only OpenCode's meters while not running, `fully_hidden` hides the OpenCode group and, when no other provider is shown, hides the widget through the same `processHidden`/`updateWidgetStatus` path as Claude (`Plasmoid.status` and `desktopHidden`). `opencodeProcessChecker` counts an interactive `opencode` process (executable basename exactly `opencode` or `ai.opencode`) excluding `serve`, `api`, `acp`/`service` helpers and the widget's own run, and does not run while OpenCode is disabled or `nocli`. Panel/tooltip read `root.opencodeMeters`; popup rows use `ModelRow`/`opencodeMeterNote`. Tooltip heading is `OpenCode Go` for OpenCode-only, `AI Usage` for both, else `Claude Usage`.
+8. **UI**: Standard Plasma/Kirigami components
 
 ## Key Files
 
-- `contents/ui/main.qml` - Widget logic: runner wiring, states, cache, timers, notifications
-- `contents/ui/usageparse.js` - Parses the runner output, the usage report and the custom endpoint's response
+- `contents/ui/main.qml` - Widget logic: runner wiring, states, cache, timers, notifications, provider visibility, classic popup
+- `contents/ui/OpenCodeProvider.qml` - OpenCode Go poller, parser result and alerts (non-visual provider)
+- `contents/ui/usageparse.js` - Parses the runner output, the usage report, the custom endpoint's response and `parseOpenCodeRun()`
 - `contents/scripts/usage_report.sh` - Runs `claude auth status` and `claude -p "/usage"`
-- `contents/ui/CompactView.qml` - Panel (ring / text / bar / segments)
-- `contents/ui/FullView.qml` - Card popup (the classic popup is in `main.qml`)
-- `contents/ui/config*.qml` - Settings tabs (General, Panel, Popup, Account); `contents/config/config.qml` lists them
+- `contents/scripts/opencode_usage.sh` - Runs `opencode api experimental.usage.limits` for OpenCode Go (`poll`, `poll-quick`, `which`)
+- `contents/ui/CompactView.qml` - Panel (ring / text / bar / segments), Claude and OpenCode groups
+- `contents/ui/FullView.qml` - Card popup (the classic popup is in `main.qml`), Claude cards and OpenCode Go card
+- `contents/ui/config*.qml` - Settings tabs (General, Panel, Popup, Account, OpenCode); `contents/config/config.qml` lists them
 - `contents/ui/CacheStore.qml` - Usage cache in LocalStorage
 - `contents/ui/Translations.qml` - All UI strings, 15 languages
 - `contents/icons/claude.svg` - Claude logo (orange #D97757)
-- `tests/` - `parse_test.qml`, `runner_test.sh` (with `fake-claude.sh`)
-- `metadata.json` - Plasma widget metadata
+- `contents/icons/opencode.svg`, `opencode-tile.svg` - OpenCode panel/ring icons
+- `tests/` - `parse_test.qml`, `runner_test.sh` (with `fake-claude.sh` and `opencode_runner_test.sh`/`fake-opencode.sh`)
+- `contents/config/main.xml` - Configuration schema (including `opencode*` settings)
 - `install.sh` - Installation script
 
 ## The /usage run

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **OpenCode Go (optional second provider)**: `contents/ui/OpenCodeProvider.qml` polls `contents/scripts/opencode_usage.sh` (`opencode api experimental.usage.limits`) on its own timer (default 60 s, at least 30 s) and parses the rolling (5h), weekly and monthly Go limits, USD budgets, workspace name and usage page URL with `parseOpenCodeRun()`. It is shown only when enabled, configured (CLI found, signed in, state `ok`) and allowed by its process-visibility setting; a `nogo` account counts as not configured. It is never shown while disabled.
+- **Panel, popup and tooltip for OpenCode**: the panel adds a separator gap, the OpenCode icon (own `opencode`/`tile` icon setting, follows "Show icon" and icon size) and rolling/weekly/monthly meters in every panel style (ring, text, bar, segments) using the same components and sizes as Claude's; the card popup adds an OpenCode Go card and the classic popup an equivalent section with percent, bar, reset countdown, "Limited" note, budget rows and a "Usage page" button; the tooltip appends `OpenCode: 5h … · Weekly … · Monthly …` and its heading becomes "AI Usage" when both providers are shown.
+- **Settings: OpenCode tab** (`configOpenCode.qml` and new `opencode*` entries in `main.xml`): enable, refresh interval in seconds, rolling/weekly/monthly toggles, panel icon style, threshold notifications and visibility when OpenCode is not running, plus detected CLI/sign-in/workspace state.
+- **Provider visibility rule**: a provider's percentages are hidden when it is not configured. Claude counts as configured unless its CLI is missing or it is signed out (a custom base URL counts as configured). When Claude is not configured but OpenCode is shown, Claude's meters and error/sign-in text are hidden in panel, popup and tooltip; when no provider is configured, Claude keeps its existing behaviour.
+- OpenCode notifications at Claude's thresholds (`[50,80,95]` rolling and budgets, `[95]` weekly/monthly), with a dedicated `opencodeNotifications` setting, and an OpenCode process checker that excludes the widget's own `opencode api` call.
+- New strings in all 15 languages in `Translations.qml`.
+
 ## [3.0.0] - 2026-12-15
 
 ### Changed

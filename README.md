@@ -29,6 +29,7 @@ A KDE Plasma 6 widget that displays your Claude Code usage statistics in the tas
 - **Custom Usage Endpoint**: Optional proxy/gateway with custom base URL and API key
 - **Proxy Support**: Optional HTTP or HTTPS proxy for the usage (SOCKS5 for the widget's other requests) (Account tab)
 - **Multiple Accounts**: Point a widget at another Claude config folder
+- **OpenCode Go (optional second provider)**: Shows OpenCode Go rolling (5h), weekly and monthly limits (plus budgets and a Usage page link) next to Claude's meters, each provider with its own icon. Needs the OpenCode CLI signed in to OpenCode Console with an OpenCode Go plan; enabled and configured on its own OpenCode tab, and hidden when not configured so Claude-only users see no change
 - **Configurable Background Opacity**: Adjustable transparency for desktop placement
 - **15 Languages**: EN, HU, DE, FR, ES, IT, PT, RU, PL, NL, TR, JA, KO, ZH-CN, ZH-TW
 - **No Dependencies**: Pure QML and a small shell script, no Python required
@@ -37,6 +38,7 @@ A KDE Plasma 6 widget that displays your Claude Code usage statistics in the tas
 
 - KDE Plasma 6.0 or later
 - Claude Code CLI installed and signed in with a Claude subscription (Pro, Max, Team or Enterprise), a version whose `claude -p "/usage"` reports `usage_report` (tested with 2.1.339)
+- Optional: OpenCode CLI installed and signed in to OpenCode Console with an OpenCode Go plan (for the OpenCode Go meters)
 - `flock`, `timeout`, `nice` and `sha256sum` (util-linux and coreutils, present on every Linux desktop)
 
 ## Installation
@@ -77,6 +79,7 @@ Right-click the widget and select **Configure...** to open the settings. They ar
 - **Panel**: style, what to show, layout, metrics size, margin, ring center and logo size, window labels, icon
 - **Popup**: card or classic style, scrolling, desktop background opacity, card order, quick links
 - **Account**: Claude config folder, custom usage endpoint, proxy
+- **OpenCode**: enable the OpenCode Go provider, its refresh interval (30 s or more, default 60 s), rolling/weekly/monthly visibility, panel icon, notifications, visibility when OpenCode is not running, and the detected sign-in/workspace/CLI state
 
 The refresh interval is at least 3 minutes when the usage comes from Claude Code: every refresh starts Claude Code for a few seconds. While no Claude Code process is running, only your other devices can change the usage, so the widget then refreshes every 30 minutes at most; it fetches at once when Claude Code starts, and **Refresh** always does.
 
@@ -145,6 +148,28 @@ If a run ever reports turns or cost, the script stops every further run and the 
 Rows are classified on `kind`. Without a `session` row the 5-hour window has not started: the widget shows 0% and "Not started". Claude Code marks `usage_report` as experimental, so its shape may change; the widget then keeps the last data and says so.
 
 The custom usage endpoint still uses the older shape (`GET <base URL>/api/oauth/usage` with `x-api-key` and `anthropic-beta: oauth-2025-04-20`).
+
+### OpenCode Go (optional)
+
+The widget can show OpenCode Go usage next to Claude's numbers, with its own OpenCode icon (and its own ring logo in the logo ring modes). It is off the Claude-only path: OpenCode is only shown when it is enabled, its CLI is found and signed in. When Claude is not configured (no CLI or signed out, and no custom base URL) but OpenCode is configured and enabled, Claude's meters and error messages are hidden; if no provider is configured the widget keeps Claude's usual behaviour.
+
+It needs the [OpenCode](https://opencode.ai) CLI installed and signed in to OpenCode Console with an **OpenCode Go** plan. `contents/scripts/opencode_usage.sh` asks the CLI itself: `opencode api experimental.usage.limits` (under `timeout 30`, from the runtime folder, never reading OpenCode's auth or credential files). The response gives the workspace name and usage page URL, the rolling (5-hour), weekly and monthly Go limits, and any USD budgets.
+
+What it shows:
+
+- **Panel**: a separator gap, the OpenCode icon (follows "Show icon", "Icon size" and the OpenCode panel icon setting), then rolling, weekly and monthly meters in the same style as Claude's (ring, text, bar or segments; vertical layouts included). Each meter's show toggle is on the OpenCode tab.
+- **Popup**: an OpenCode Go card (card style) or section (classic style) with the icon, workspace name, Rolling (5h)/Weekly/Monthly rows and reset countdowns, a **Limited** note when a limit is limited, USD budget rows when present, and a **Usage page** button that opens the workspace's usage page.
+- **Tooltip**: appends `OpenCode: 5h X% · Weekly Y% · Monthly Z%` (with reset countdowns); the heading is "OpenCode Go" when only OpenCode is shown, "AI Usage" when both providers are shown, and "Claude Usage" otherwise.
+
+Settings live on the **OpenCode** tab: enable/disable, refresh interval in seconds (at least 30, default 60), show rolling/weekly/monthly, OpenCode panel icon (OpenCode or Tile), threshold/reset notifications, and visibility when OpenCode is not running (`always`, `hide_usage` or `fully_hidden`). The tab also shows the detected state (CLI path, signed-in/out, workspace). Notifications use the same thresholds as Claude's (`[50,80,95]` for rolling and budgets, `[95]` for weekly/monthly), fire only while OpenCode usage is shown, and can be turned off separately.
+
+Visibility modes: `always` shows OpenCode when configured; `hide_usage` keeps the OpenCode icon in the panel and hides its meters while OpenCode is not running; `fully_hidden` hides the OpenCode group then, and hides the whole widget while no other provider is shown. OpenCode's process check counts an interactive `opencode` process or the desktop app (`ai.opencode`), not the permanent background service (`opencode serve --service`), `opencode api`, or acp/service helpers.
+
+Back-off for Claude-only users: the first OpenCode check does the full lookup. If the CLI is missing (`NOCLI`), the widget re-checks every 10 minutes with a quick lookup that skips the login shell (`opencode_usage.sh poll-quick`) and stops running the OpenCode process checker; Refresh, changing the OpenCode settings or enabling it asks for a full check again. After `signedout` or `nogo`, it re-checks every 5 minutes. OpenCode is hidden until its CLI is found and its state is `ok`.
+
+The OpenCode process check also ignores results while a poll is in flight and for 10 s after.
+
+The widget never reads OpenCode's auth or credential files and never calls OpenCode's HTTP API with a token: only the CLI's own documented `api` command is used.
 
 ## Privacy & Compliance
 
@@ -223,9 +248,11 @@ claude-usage-widget/
 │   │   ├── config.qml         # Settings tabs
 │   │   └── main.xml           # Configuration schema
 │   ├── scripts/
-│   │   └── usage_report.sh    # Runs claude auth status and claude -p "/usage"
+│   │   ├── usage_report.sh    # Runs claude auth status and claude -p "/usage"
+│   │   └── opencode_usage.sh  # Runs opencode api experimental.usage.limits
 │   ├── ui/
 │   │   ├── main.qml           # Core logic, data, runner wiring
+│   │   ├── OpenCodeProvider.qml # OpenCode Go poller/parser and alerts
 │   │   ├── usageparse.js      # Parses the usage report and the runner output
 │   │   ├── CompactView.qml    # Panel representation (text/bar/ring/segments)
 │   │   ├── FullView.qml       # Card popup with drag & drop
@@ -240,15 +267,20 @@ claude-usage-widget/
 │   │   ├── configPanel.qml    # Settings: Panel tab
 │   │   ├── configPopup.qml    # Settings: Popup tab
 │   │   ├── configAccount.qml  # Settings: Account tab
+│   │   ├── configOpenCode.qml # Settings: OpenCode tab
 │   │   └── Translations.qml   # i18n (15 languages)
 │   └── icons/
 │       ├── claude.svg         # Claude logo (orange)
-│       └── claude-tile.svg    # Claude tile icon
+│       ├── claude-tile.svg    # Claude tile icon
+│       ├── opencode.svg       # OpenCode logo
+│       └── opencode-tile.svg  # OpenCode tile icon
 ├── tests/
 │   ├── parse_test.qml         # usageparse.js tests (offscreen qml)
 │   ├── fixtures.js            # Sanitised report shapes for parse_test.qml
 │   ├── runner_test.sh         # usage_report.sh tests
-│   └── fake-claude.sh         # claude stand-in for runner_test.sh
+│   ├── fake-claude.sh         # claude stand-in for runner_test.sh
+│   ├── opencode_runner_test.sh # opencode_usage.sh tests
+│   └── fake-opencode.sh       # opencode stand-in for opencode_runner_test.sh
 └── screenshots/               # Preview images
 ```
 
