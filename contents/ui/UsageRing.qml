@@ -27,41 +27,57 @@ Item {
 
     readonly property real arcRadius: Math.min(width, height) / 2 - lineWidth / 2
 
-    Shape {
+    // Qt 6.8's CurveRenderer can leave the Shape undrawn if it was first laid
+    // out while hidden (e.g. the OpenCode rings, which only become visible
+    // after the first poll) or at size 0. Create the Shape only when the ring
+    // is visible and has a real size; Claude's always-visible rings render the
+    // same as before.
+    Component {
+        id: shapeComponent
+
+        Shape {
+            width: ring.width
+            height: ring.height
+            preferredRendererType: Shape.CurveRenderer
+
+            // Track
+            ShapePath {
+                strokeColor: ring.trackColor
+                strokeWidth: ring.lineWidth
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                PathAngleArc {
+                    centerX: ring.width / 2
+                    centerY: ring.height / 2
+                    radiusX: ring.arcRadius
+                    radiusY: ring.arcRadius
+                    startAngle: 0
+                    sweepAngle: 360
+                }
+            }
+
+            // Progress
+            ShapePath {
+                strokeColor: ring.ringColor
+                strokeWidth: ring.lineWidth
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                PathAngleArc {
+                    centerX: ring.width / 2
+                    centerY: ring.height / 2
+                    radiusX: ring.arcRadius
+                    radiusY: ring.arcRadius
+                    startAngle: -90
+                    sweepAngle: 360 * Math.max(0, Math.min(ring.percent, 100)) / 100
+                }
+            }
+        }
+    }
+
+    Loader {
         anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-
-        // Track
-        ShapePath {
-            strokeColor: ring.trackColor
-            strokeWidth: ring.lineWidth
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            PathAngleArc {
-                centerX: ring.width / 2
-                centerY: ring.height / 2
-                radiusX: ring.arcRadius
-                radiusY: ring.arcRadius
-                startAngle: 0
-                sweepAngle: 360
-            }
-        }
-
-        // Progress
-        ShapePath {
-            strokeColor: ring.ringColor
-            strokeWidth: ring.lineWidth
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            PathAngleArc {
-                centerX: ring.width / 2
-                centerY: ring.height / 2
-                radiusX: ring.arcRadius
-                radiusY: ring.arcRadius
-                startAngle: -90
-                sweepAngle: 360 * Math.max(0, Math.min(ring.percent, 100)) / 100
-            }
-        }
+        active: ring.visible && ring.width > 0 && ring.height > 0
+        sourceComponent: shapeComponent
     }
 
     // Elapsed-time marker dot on the ring track
