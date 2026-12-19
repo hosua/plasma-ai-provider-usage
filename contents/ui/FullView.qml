@@ -27,17 +27,35 @@ Item {
     }
 
 
+    readonly property double activeLastSuccess: root.claudeShown && root.opencodeConfiguredShown
+        ? Math.max(root.lastSuccessTime, root.opencode.lastUpdated)
+        : (root.claudeShown ? root.lastSuccessTime : root.opencode.lastUpdated)
+    readonly property real claudeIntervalMs: Math.max(Plasmoid.configuration.refreshInterval || 5, 1) * 60000
+    readonly property real opencodeIntervalMs: Math.max(Plasmoid.configuration.opencodeRefreshInterval || 60, 30) * 1000
+    // The interval of whichever shown provider fetched most recently.
+    readonly property double nextPollTime: {
+        if (root.claudeShown && root.opencodeConfiguredShown) {
+            if (root.lastFetchTime >= root.opencode.lastFetchTime)
+                return root.lastFetchTime + full.claudeIntervalMs
+            return root.opencode.lastFetchTime + full.opencodeIntervalMs
+        }
+        if (root.claudeShown) return root.lastFetchTime + full.claudeIntervalMs
+        if (root.opencodeConfiguredShown) return root.opencode.lastFetchTime + full.opencodeIntervalMs
+        return 0
+    }
+
     readonly property string statusText: {
         // An error with nothing loaded yet is shown by its card, not as "Loading..."
-        if (root.lastSuccessTime <= 0) return root.hasKnownError && !root.isLoading ? "" : i18n.tr("Loading...")
-        var ago = Math.max(0, Math.floor((full.footerNow - root.lastSuccessTime) / 1000))
+        if (full.activeLastSuccess <= 0)
+            return root.claudeShown && root.hasKnownError && !root.isLoading ? "" : i18n.tr("Loading...")
+        var ago = Math.max(0, Math.floor((full.footerNow - full.activeLastSuccess) / 1000))
         var duration
         if (ago < 60) duration = ago + "s"
         else if (ago < 3600) duration = Math.floor(ago / 60) + "m"
         else duration = Math.floor(ago / 3600) + "h " + Math.floor((ago % 3600) / 60) + "m"
         var text = i18n.tr("Updated {duration} ago").replace("{duration}", duration)
-        var nextPoll = root.lastFetchTime + Math.max(Plasmoid.configuration.refreshInterval || 5, 1) * 60000
-        if (ago >= 60 && nextPoll > full.footerNow && !root.hasRateLimitError) {
+        var nextPoll = full.nextPollTime
+        if (ago >= 60 && nextPoll > full.footerNow && !(root.claudeShown && root.hasRateLimitError)) {
             var untilMin = Math.ceil((nextPoll - full.footerNow) / 60000)
             text += " · " + i18n.tr("Next update in {duration}").replace("{duration}", untilMin + "m")
         }
@@ -561,6 +579,7 @@ Item {
         // ===== Header (always shown) =====
         RowLayout {
             id: headerRow
+            visible: root.claudeShown
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
@@ -634,7 +653,7 @@ Item {
 
                 // ===== Error cards =====
                 Rectangle {
-                    visible: root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
+                    visible: root.claudeShown && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: Qt.alpha(Kirigami.Theme.negativeTextColor, 0.12)
@@ -682,7 +701,7 @@ Item {
 
                 // Network error notice (cached data still shown)
                 Rectangle {
-                    visible: root.hasNetworkError
+                    visible: root.claudeShown && root.hasNetworkError
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: Qt.alpha(Kirigami.Theme.neutralTextColor, 0.12)
@@ -700,7 +719,7 @@ Item {
                 }
 
                 Rectangle {
-                    visible: root.hasTokenError
+                    visible: root.claudeShown && root.hasTokenError
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: Qt.alpha(Kirigami.Theme.negativeTextColor, 0.12)
@@ -734,7 +753,7 @@ Item {
                 }
 
                 Rectangle {
-                    visible: root.hasRateLimitError
+                    visible: root.claudeShown && root.hasRateLimitError
                     Layout.fillWidth: true
                     radius: Kirigami.Units.cornerRadius
                     color: Qt.alpha(Kirigami.Theme.negativeTextColor, 0.12)
@@ -773,11 +792,11 @@ Item {
 
                         Layout.fillWidth: true
                         implicitHeight: cardContent.item ? cardContent.item.implicitHeight : 0
-                        visible: modelData.enabled !== false && full.isCardContentVisible(modelData.id)
+                        visible: root.claudeShown && modelData.enabled !== false && full.isCardContentVisible(modelData.id)
 
                         Loader {
                             id: cardContent
-                            active: cardWrapper.modelData.enabled !== false
+                            active: root.claudeShown && cardWrapper.modelData.enabled !== false
                             anchors.left: parent.left
                             anchors.right: parent.right
                             sourceComponent: full.cardComponents[cardWrapper.modelData.id] || null
@@ -785,9 +804,112 @@ Item {
                     }
                 }
 
+                // ===== OpenCode Go card =====
+                Rectangle {
+                    id: opencodeCard
+                    visible: root.opencodeConfiguredShown
+                    Layout.fillWidth: true
+                    radius: Kirigami.Units.cornerRadius
+                    color: full.cardColor
+                    implicitHeight: visible ? opencodeInner.implicitHeight + Kirigami.Units.mediumSpacing * 2 : 0
+
+                    ColumnLayout {
+                        id: opencodeInner
+                        anchors.fill: parent
+                        anchors.margins: Kirigami.Units.mediumSpacing
+                        spacing: Kirigami.Units.smallSpacing
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Kirigami.Icon {
+                                source: (Plasmoid.configuration.opencodePanelIcon || "opencode") === "tile"
+                                    ? Qt.resolvedUrl("../icons/opencode-tile.svg")
+                                    : Qt.resolvedUrl("../icons/opencode.svg")
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                            }
+                            PlasmaComponents.Label {
+                                text: i18n.tr("OpenCode Go")
+                                font.bold: true
+                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            }
+                            PlasmaComponents.Label {
+                                visible: root.opencode.workspaceName !== ""
+                                Layout.fillWidth: true
+                                text: root.opencode.workspaceName
+                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                opacity: 0.65
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Repeater {
+                            model: root.opencodeMeters
+
+                            delegate: ModelRow {
+                                required property var modelData
+                                label: modelData.label
+                                labelWidth: Kirigami.Units.gridUnit * 6
+                                percent: root.shown(modelData.percent)
+                                barColor: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
+                                barHeight: full.barHeight
+                                note: root.opencodeMeterNote(modelData)
+                            }
+                        }
+
+                        PlasmaComponents.Label {
+                            visible: root.opencode.budgets.length > 0
+                            text: i18n.tr("Budgets")
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1
+                            font.capitalization: Font.AllUppercase
+                            font.letterSpacing: 1.2
+                            font.bold: true
+                            opacity: 0.55
+                        }
+
+                        Repeater {
+                            model: root.opencode.budgets
+
+                            delegate: ModelRow {
+                                required property var modelData
+                                label: root.formatUsd(modelData.spentUsd) + " / " + root.formatUsd(modelData.limitUsd)
+                                labelWidth: Kirigami.Units.gridUnit * 6
+                                percent: modelData.percent
+                                barColor: root.getUsageColor(modelData.percent)
+                                barHeight: full.barHeight
+                                note: root.opencodeMeterNote(modelData)
+                            }
+                        }
+
+                        PlasmaComponents.Label {
+                            visible: root.opencode.isStale
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: "⚠ " + (root.opencode.errorMsg !== ""
+                                ? root.opencode.errorMsg
+                                : i18n.tr("Network error - showing cached data"))
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            color: Kirigami.Theme.neutralTextColor
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Item { Layout.fillWidth: true }
+                            PlasmaComponents.Button {
+                                visible: root.opencode.usageUrl !== ""
+                                text: i18n.tr("Usage page")
+                                icon.name: "internet-web-browser"
+                                onClicked: Qt.openUrlExternally(root.opencode.usageUrl)
+                            }
+                        }
+                    }
+                }
+
                 // Refresh-interval warning
                 PlasmaComponents.Label {
-                    visible: (Plasmoid.configuration.refreshInterval || 5) < 5
+                    visible: root.claudeShown && (Plasmoid.configuration.refreshInterval || 5) < 5
                     text: "⚠ " + i18n.tr("Values under 5 min may cause rate limiting")
                     font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                     color: Kirigami.Theme.neutralTextColor
@@ -802,7 +924,7 @@ Item {
                     spacing: Kirigami.Units.smallSpacing
 
                     Rectangle {
-                        visible: root.updateAvailable
+                        visible: root.claudeShown && root.updateAvailable
                         Layout.preferredWidth: updateLabel.implicitWidth + Kirigami.Units.largeSpacing
                         Layout.preferredHeight: updateLabel.implicitHeight + Kirigami.Units.smallSpacing
                         radius: height / 2

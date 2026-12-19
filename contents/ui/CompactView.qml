@@ -53,6 +53,17 @@ Item {
         ? Plasmoid.configuration.iconSize
         : Math.round(Kirigami.Units.iconSizes.smallMedium * root.metricsScale))
 
+    // OpenCode group helpers (second provider)
+    readonly property bool ocRolling: root.opencode.hasRolling
+        && Plasmoid.configuration.opencodeShowRolling !== false
+    readonly property bool ocWeekly: root.opencode.hasWeekly
+        && Plasmoid.configuration.opencodeShowWeekly !== false
+    readonly property bool ocMonthly: root.opencode.hasMonthly
+        && Plasmoid.configuration.opencodeShowMonthly !== false
+    readonly property real ocOpacity: root.opencode.isStale ? 0.6 : 1.0
+    readonly property string ocIcon: Qt.resolvedUrl((Plasmoid.configuration.opencodePanelIcon || "opencode") === "tile"
+        ? "../icons/opencode-tile.svg" : "../icons/opencode.svg").toString()
+
     readonly property int ringSize: fitted(Math.round(28 * root.metricsScale))
     // Derived from the ring's real size, not from the scale, so a panel-capped
     // ring keeps a stroke that fits it. The stroke grows more slowly than the
@@ -116,7 +127,7 @@ Item {
 
         // Claude icon with error/update indicator
         Item {
-            visible: Plasmoid.configuration.showIcon !== false
+            visible: root.claudeShown && Plasmoid.configuration.showIcon !== false
             Layout.preferredWidth: compact.effectiveIconSize
             Layout.preferredHeight: compact.effectiveIconSize
             Layout.rightMargin: Kirigami.Units.smallSpacing
@@ -148,7 +159,7 @@ Item {
 
         // Error state (non-token errors)
         PlasmaComponents.Label {
-            visible: root.showUsageStats && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
+            visible: root.claudeShown && root.showUsageStats && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
             text: "⚠"
             font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
             color: Kirigami.Theme.negativeTextColor
@@ -157,7 +168,7 @@ Item {
         // === TEXT STYLE ===
 
         Rectangle {
-            visible: root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             Layout.preferredWidth: compact.dotSize
             Layout.preferredHeight: compact.dotSize
             radius: compact.dotSize / 2
@@ -166,7 +177,7 @@ Item {
         }
 
         PlasmaComponents.Label {
-            visible: root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             text: Math.round(root.shown(root.sessionUsagePercent)) + "%"
             font.pixelSize: compact.textFontSize
             font.bold: true
@@ -175,14 +186,14 @@ Item {
         }
 
         PlasmaComponents.Label {
-            visible: root.showUsageStats && !root.isVerticalLayout && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && !root.isVerticalLayout && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showSession !== false) && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             text: "|"
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.25 : root.isStale ? 0.35 : 0.5
             font.pixelSize: compact.textFontSize
         }
 
         Rectangle {
-            visible: root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.preferredWidth: compact.dotSize
             Layout.preferredHeight: compact.dotSize
             radius: compact.dotSize / 2
@@ -191,7 +202,7 @@ Item {
         }
 
         PlasmaComponents.Label {
-            visible: root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "text" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             text: Math.round(root.shown(root.weeklyUsagePercent)) + "%"
             font.pixelSize: compact.textFontSize
             font.bold: true
@@ -202,7 +213,7 @@ Item {
         Repeater {
             model: root.modelLimits
             delegate: Row {
-                visible: root.showUsageStats && root.effectivePanelStyle === "text" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
+                visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "text" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 spacing: Kirigami.Units.smallSpacing
 
                 PlasmaComponents.Label {
@@ -232,7 +243,7 @@ Item {
         // In the vertical layout the label sits above the number, as Session's
         // and Weekly's dots do, so the meter keeps to a vertical panel's width
         Grid {
-            visible: root.showUsageStats && root.effectivePanelStyle === "text" && root.dailyTarget !== null && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "text" && root.dailyTarget !== null && root.metricsVisible
             columns: root.isVerticalLayout ? 1 : 3
             columnSpacing: Kirigami.Units.smallSpacing
             rowSpacing: Kirigami.Units.smallSpacing / 2
@@ -266,7 +277,7 @@ Item {
         // === BAR STYLE ===
 
         Item {
-            visible: root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
             Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -312,7 +323,7 @@ Item {
         }
 
         Item {
-            visible: root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
             Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -360,7 +371,7 @@ Item {
         Repeater {
             model: root.modelLimits
             delegate: Item {
-                visible: root.showUsageStats && root.effectivePanelStyle === "bar" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
+                visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "bar" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 Layout.preferredWidth: compact.barWidth
                 Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
                 opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -407,7 +418,7 @@ Item {
         }
 
         Item {
-            visible: root.showUsageStats && root.effectivePanelStyle === "bar" && root.dailyTarget !== null && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "bar" && root.dailyTarget !== null && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
             Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -458,7 +469,7 @@ Item {
         // === SEGMENTS STYLE ===
 
         SegmentMeter {
-            visible: root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
             percent: root.shown(root.sessionUsagePercent)
             litColor: root.getUsageColor(root.sessionUsagePercent, root.useTimeAware ? root.sessionTimePct : undefined, root.sessionSeverity)
@@ -470,7 +481,7 @@ Item {
         }
 
         SegmentMeter {
-            visible: root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.leftMargin: !root.isVerticalLayout && Plasmoid.configuration.showSession !== false ? Kirigami.Units.smallSpacing : 0
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
             percent: root.shown(root.weeklyUsagePercent)
@@ -485,7 +496,7 @@ Item {
         Repeater {
             model: root.modelLimits
             delegate: SegmentMeter {
-                visible: root.showUsageStats && root.effectivePanelStyle === "segments" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
+                visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "segments" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 Layout.leftMargin: !root.isVerticalLayout && (Plasmoid.configuration.showSession !== false
                     || Plasmoid.configuration.showWeekly !== false || compact.modelShownBefore(index))
                     ? Kirigami.Units.smallSpacing : 0
@@ -501,7 +512,7 @@ Item {
         }
 
         SegmentMeter {
-            visible: root.showUsageStats && root.effectivePanelStyle === "segments" && root.dailyTarget !== null && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "segments" && root.dailyTarget !== null && root.metricsVisible
             Layout.leftMargin: !root.isVerticalLayout && compact.meterShownBeforeToday ? Kirigami.Units.smallSpacing : 0
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
             percent: root.dailyTargetShown
@@ -519,7 +530,7 @@ Item {
         // === RING STYLE ===
 
         UsageRing {
-            visible: root.showUsageStats && root.effectivePanelStyle === "ring" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "ring" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             Layout.preferredWidth: compact.ringSize
             Layout.preferredHeight: compact.ringSize
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -538,7 +549,7 @@ Item {
         }
 
         UsageRing {
-            visible: root.showUsageStats && root.effectivePanelStyle === "ring" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "ring" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.preferredWidth: compact.ringSize
             Layout.preferredHeight: compact.ringSize
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -559,7 +570,7 @@ Item {
         Repeater {
             model: root.modelLimits
             delegate: UsageRing {
-                visible: root.showUsageStats && root.effectivePanelStyle === "ring" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
+                visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "ring" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 Layout.preferredWidth: compact.ringSize
                 Layout.preferredHeight: compact.ringSize
                 opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -578,7 +589,7 @@ Item {
         }
 
         UsageRing {
-            visible: root.showUsageStats && root.effectivePanelStyle === "ring" && root.dailyTarget !== null && root.metricsVisible
+            visible: root.claudeShown && root.showUsageStats && root.effectivePanelStyle === "ring" && root.dailyTarget !== null && root.metricsVisible
             Layout.preferredWidth: compact.ringSize
             Layout.preferredHeight: compact.ringSize
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
@@ -591,9 +602,339 @@ Item {
             cornerLabel: "1d"
         }
 
+        // === OPENCODE GROUP ===
+        // A small separator gap, the OpenCode icon (its own provider icon),
+        // then its rolling/weekly/monthly meters in the current panel style.
+
+        Item {
+            visible: root.opencodeIconShown && root.claudeShown
+            Layout.preferredWidth: root.isVerticalLayout ? 2 : Kirigami.Units.smallSpacing
+            Layout.preferredHeight: root.isVerticalLayout ? Kirigami.Units.smallSpacing : 2
+        }
+
+        Item {
+            visible: root.opencodeIconShown && Plasmoid.configuration.showIcon !== false
+            Layout.preferredWidth: compact.effectiveIconSize
+            Layout.preferredHeight: compact.effectiveIconSize
+            Layout.rightMargin: Kirigami.Units.smallSpacing
+
+            Image {
+                anchors.fill: parent
+                source: compact.ocIcon
+                sourceSize: Qt.size(parent.width * Screen.devicePixelRatio, parent.height * Screen.devicePixelRatio)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+            }
+        }
+
+        // --- OpenCode text style ---
+
+        Rectangle {
+            visible: root.opencodeUsageShown && compact.ocRolling && root.effectivePanelStyle === "text"
+            Layout.preferredWidth: compact.dotSize
+            Layout.preferredHeight: compact.dotSize
+            radius: compact.dotSize / 2
+            color: root.getUsageColor(root.opencode.rollingPercent, root.useTimeAware ? root.opencode.rollingTimePct : undefined)
+            opacity: compact.ocOpacity
+        }
+
+        PlasmaComponents.Label {
+            visible: root.opencodeUsageShown && compact.ocRolling && root.effectivePanelStyle === "text"
+            text: Math.round(root.shown(root.opencode.rollingPercent)) + "%"
+            font.pixelSize: compact.textFontSize
+            font.bold: true
+            color: root.useTimeAware ? root.getUsageColor(root.opencode.rollingPercent, root.opencode.rollingTimePct) : Kirigami.Theme.textColor
+            opacity: compact.ocOpacity
+        }
+
+        PlasmaComponents.Label {
+            visible: root.opencodeUsageShown && compact.ocRolling && compact.ocWeekly
+                && !root.isVerticalLayout && root.effectivePanelStyle === "text"
+            text: "|"
+            opacity: root.opencode.isStale ? 0.35 : 0.5
+            font.pixelSize: compact.textFontSize
+        }
+
+        Rectangle {
+            visible: root.opencodeUsageShown && compact.ocWeekly && root.effectivePanelStyle === "text"
+            Layout.preferredWidth: compact.dotSize
+            Layout.preferredHeight: compact.dotSize
+            radius: compact.dotSize / 2
+            color: root.getUsageColor(root.opencode.weeklyPercent, root.useTimeAware ? root.opencode.weeklyTimePct : undefined)
+            opacity: compact.ocOpacity
+        }
+
+        PlasmaComponents.Label {
+            visible: root.opencodeUsageShown && compact.ocWeekly && root.effectivePanelStyle === "text"
+            text: Math.round(root.shown(root.opencode.weeklyPercent)) + "%"
+            font.pixelSize: compact.textFontSize
+            font.bold: true
+            color: root.useTimeAware ? root.getUsageColor(root.opencode.weeklyPercent, root.opencode.weeklyTimePct) : Kirigami.Theme.textColor
+            opacity: compact.ocOpacity
+        }
+
+        Row {
+            visible: root.opencodeUsageShown && compact.ocMonthly && root.effectivePanelStyle === "text"
+            spacing: Kirigami.Units.smallSpacing
+
+            PlasmaComponents.Label {
+                visible: !root.isVerticalLayout && (compact.ocRolling || compact.ocWeekly)
+                text: "|"
+                opacity: root.opencode.isStale ? 0.35 : 0.5
+                font.pixelSize: compact.textFontSize
+            }
+
+            Rectangle {
+                width: compact.dotSize
+                height: compact.dotSize
+                radius: compact.dotSize / 2
+                color: root.getUsageColor(root.opencode.monthlyPercent, root.useTimeAware ? root.opencode.monthlyTimePct : undefined)
+                opacity: compact.ocOpacity
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            PlasmaComponents.Label {
+                text: Math.round(root.shown(root.opencode.monthlyPercent)) + "%"
+                font.pixelSize: compact.textFontSize
+                font.bold: true
+                color: root.useTimeAware ? root.getUsageColor(root.opencode.monthlyPercent, root.opencode.monthlyTimePct) : Kirigami.Theme.textColor
+                opacity: compact.ocOpacity
+            }
+        }
+
+        // --- OpenCode bar style ---
+
+        Item {
+            visible: root.opencodeUsageShown && compact.ocRolling && root.effectivePanelStyle === "bar"
+            Layout.preferredWidth: compact.barWidth
+            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            opacity: compact.ocOpacity
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 3
+                color: Kirigami.Theme.backgroundColor
+                border.color: Kirigami.Theme.disabledTextColor
+                border.width: 1
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 1
+                    height: Math.max((parent.height - 2) * Math.min(root.shown(root.opencode.rollingPercent) / 100, 1), 1)
+                    radius: 2
+                    color: root.getUsageColor(root.opencode.rollingPercent, root.useTimeAware ? root.opencode.rollingTimePct : undefined)
+                }
+
+                Rectangle {
+                    visible: root.useTimeAware && root.opencode.rollingTimePct >= 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 1
+                    y: parent.height - 1 - (parent.height - 2) * Math.min(Math.max(root.shownTime(root.opencode.rollingTimePct), 0), 100) / 100
+                    height: 2
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.6
+                }
+            }
+
+            PlasmaComponents.Label {
+                anchors.centerIn: parent
+                text: Math.round(root.shown(root.opencode.rollingPercent))
+                font.pixelSize: compact.barFontSize
+                font.bold: true
+                color: Kirigami.Theme.textColor
+                style: Text.Outline
+                styleColor: Kirigami.Theme.backgroundColor
+            }
+        }
+
+        Item {
+            visible: root.opencodeUsageShown && compact.ocWeekly && root.effectivePanelStyle === "bar"
+            Layout.preferredWidth: compact.barWidth
+            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            opacity: compact.ocOpacity
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 3
+                color: Kirigami.Theme.backgroundColor
+                border.color: Kirigami.Theme.disabledTextColor
+                border.width: 1
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 1
+                    height: Math.max((parent.height - 2) * Math.min(root.shown(root.opencode.weeklyPercent) / 100, 1), 1)
+                    radius: 2
+                    color: root.getUsageColor(root.opencode.weeklyPercent, root.useTimeAware ? root.opencode.weeklyTimePct : undefined)
+                }
+
+                Rectangle {
+                    visible: root.useTimeAware && root.opencode.weeklyTimePct >= 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 1
+                    y: parent.height - 1 - (parent.height - 2) * Math.min(Math.max(root.shownTime(root.opencode.weeklyTimePct), 0), 100) / 100
+                    height: 2
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.6
+                }
+            }
+
+            PlasmaComponents.Label {
+                anchors.centerIn: parent
+                text: Math.round(root.shown(root.opencode.weeklyPercent))
+                font.pixelSize: compact.barFontSize
+                font.bold: true
+                color: Kirigami.Theme.textColor
+                style: Text.Outline
+                styleColor: Kirigami.Theme.backgroundColor
+            }
+        }
+
+        Item {
+            visible: root.opencodeUsageShown && compact.ocMonthly && root.effectivePanelStyle === "bar"
+            Layout.preferredWidth: compact.barWidth
+            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            opacity: compact.ocOpacity
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 3
+                color: Kirigami.Theme.backgroundColor
+                border.color: Kirigami.Theme.disabledTextColor
+                border.width: 1
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 1
+                    height: Math.max((parent.height - 2) * Math.min(root.shown(root.opencode.monthlyPercent) / 100, 1), 1)
+                    radius: 2
+                    color: root.getUsageColor(root.opencode.monthlyPercent, root.useTimeAware ? root.opencode.monthlyTimePct : undefined)
+                }
+
+                Rectangle {
+                    visible: root.useTimeAware && root.opencode.monthlyTimePct >= 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 1
+                    y: parent.height - 1 - (parent.height - 2) * Math.min(Math.max(root.shownTime(root.opencode.monthlyTimePct), 0), 100) / 100
+                    height: 2
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.6
+                }
+            }
+
+            PlasmaComponents.Label {
+                anchors.centerIn: parent
+                text: Math.round(root.shown(root.opencode.monthlyPercent))
+                font.pixelSize: compact.barFontSize
+                font.bold: true
+                color: Kirigami.Theme.textColor
+                style: Text.Outline
+                styleColor: Kirigami.Theme.backgroundColor
+            }
+        }
+
+        // --- OpenCode segments style ---
+
+        SegmentMeter {
+            visible: root.opencodeUsageShown && compact.ocRolling && root.effectivePanelStyle === "segments"
+            opacity: compact.ocOpacity
+            percent: root.shown(root.opencode.rollingPercent)
+            litColor: root.getUsageColor(root.opencode.rollingPercent, root.useTimeAware ? root.opencode.rollingTimePct : undefined)
+            numberColor: root.useTimeAware ? root.getUsageColor(root.opencode.rollingPercent, root.opencode.rollingTimePct) : Kirigami.Theme.textColor
+            stacked: compact.inVerticalPanel
+            segmentWidth: compact.segmentWidth
+            segmentHeight: compact.segmentHeight
+            fontSize: compact.textFontSize
+        }
+
+        SegmentMeter {
+            visible: root.opencodeUsageShown && compact.ocWeekly && root.effectivePanelStyle === "segments"
+            Layout.leftMargin: !root.isVerticalLayout && compact.ocRolling ? Kirigami.Units.smallSpacing : 0
+            opacity: compact.ocOpacity
+            percent: root.shown(root.opencode.weeklyPercent)
+            litColor: root.getUsageColor(root.opencode.weeklyPercent, root.useTimeAware ? root.opencode.weeklyTimePct : undefined)
+            numberColor: root.useTimeAware ? root.getUsageColor(root.opencode.weeklyPercent, root.opencode.weeklyTimePct) : Kirigami.Theme.textColor
+            stacked: compact.inVerticalPanel
+            segmentWidth: compact.segmentWidth
+            segmentHeight: compact.segmentHeight
+            fontSize: compact.textFontSize
+        }
+
+        SegmentMeter {
+            visible: root.opencodeUsageShown && compact.ocMonthly && root.effectivePanelStyle === "segments"
+            Layout.leftMargin: !root.isVerticalLayout && (compact.ocRolling || compact.ocWeekly) ? Kirigami.Units.smallSpacing : 0
+            opacity: compact.ocOpacity
+            percent: root.shown(root.opencode.monthlyPercent)
+            litColor: root.getUsageColor(root.opencode.monthlyPercent, root.useTimeAware ? root.opencode.monthlyTimePct : undefined)
+            numberColor: root.useTimeAware ? root.getUsageColor(root.opencode.monthlyPercent, root.opencode.monthlyTimePct) : Kirigami.Theme.textColor
+            stacked: compact.inVerticalPanel
+            segmentWidth: compact.segmentWidth
+            segmentHeight: compact.segmentHeight
+            fontSize: compact.textFontSize
+        }
+
+        // --- OpenCode ring style ---
+
+        UsageRing {
+            visible: root.opencodeUsageShown && compact.ocRolling && root.effectivePanelStyle === "ring"
+            Layout.preferredWidth: compact.ringSize
+            Layout.preferredHeight: compact.ringSize
+            opacity: compact.ocOpacity
+            percent: root.shown(root.opencode.rollingPercent)
+            ringColor: root.getUsageColor(root.opencode.rollingPercent, root.useTimeAware ? root.opencode.rollingTimePct : undefined)
+            markerRel: root.useTimeAware && root.opencode.rollingTimePct >= 0 ? root.shownTime(root.opencode.rollingTimePct) / 100 : -1
+            lineWidth: compact.ringLineWidth
+            fontScale: compact.ringFontScale
+            centerIcon: (Plasmoid.configuration.ringCenter || "percent").indexOf("logo") === 0 ? compact.ocIcon : ""
+            centerPercentOverlay: (Plasmoid.configuration.ringCenter || "percent") === "logo_percent"
+            logoScale: compact.ringLogoScale
+            cornerLabel: Plasmoid.configuration.showWindowLabels === true ? "5h" : ""
+        }
+
+        UsageRing {
+            visible: root.opencodeUsageShown && compact.ocWeekly && root.effectivePanelStyle === "ring"
+            Layout.preferredWidth: compact.ringSize
+            Layout.preferredHeight: compact.ringSize
+            opacity: compact.ocOpacity
+            percent: root.shown(root.opencode.weeklyPercent)
+            ringColor: root.getUsageColor(root.opencode.weeklyPercent, root.useTimeAware ? root.opencode.weeklyTimePct : undefined)
+            markerRel: root.useTimeAware && root.opencode.weeklyTimePct >= 0 ? root.shownTime(root.opencode.weeklyTimePct) / 100 : -1
+            lineWidth: compact.ringLineWidth
+            fontScale: compact.ringFontScale
+            centerIcon: (Plasmoid.configuration.ringCenter || "percent").indexOf("logo") === 0 ? compact.ocIcon : ""
+            centerPercentOverlay: (Plasmoid.configuration.ringCenter || "percent") === "logo_percent"
+            logoScale: compact.ringLogoScale
+            cornerLabel: Plasmoid.configuration.showWindowLabels === true ? "7d" : ""
+        }
+
+        UsageRing {
+            visible: root.opencodeUsageShown && compact.ocMonthly && root.effectivePanelStyle === "ring"
+            Layout.preferredWidth: compact.ringSize
+            Layout.preferredHeight: compact.ringSize
+            opacity: compact.ocOpacity
+            percent: root.shown(root.opencode.monthlyPercent)
+            ringColor: root.getUsageColor(root.opencode.monthlyPercent, root.useTimeAware ? root.opencode.monthlyTimePct : undefined)
+            markerRel: root.useTimeAware && root.opencode.monthlyTimePct >= 0 ? root.shownTime(root.opencode.monthlyTimePct) / 100 : -1
+            lineWidth: compact.ringLineWidth
+            fontScale: compact.ringFontScale
+            centerIcon: (Plasmoid.configuration.ringCenter || "percent").indexOf("logo") === 0 ? compact.ocIcon : ""
+            centerPercentOverlay: (Plasmoid.configuration.ringCenter || "percent") === "logo_percent"
+            logoScale: compact.ringLogoScale
+            cornerLabel: Plasmoid.configuration.showWindowLabels === true ? "30d" : ""
+        }
+
         // Error text (non-token errors only)
         PlasmaComponents.Label {
-            visible: root.showUsageStats && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
+            visible: root.claudeShown && root.showUsageStats && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
             text: root.errorMsg
             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
             color: Kirigami.Theme.negativeTextColor

@@ -158,5 +158,37 @@
             <label>Enable scrollable content in card popup</label>
             <default>false</default>
         </entry>
+        <entry name="opencodeEnabled" type="Bool">
+            <label>Show OpenCode Go usage (second provider)</label>
+            <default>true</default>
+        </entry>
+        <entry name="opencodeRefreshInterval" type="Int">
+            <label>OpenCode refresh interval in seconds (at least 30)</label>
+            <default>60</default>
+        </entry>
+        <entry name="opencodeShowRolling" type="Bool">
+            <label>Show OpenCode rolling (5h) usage</label>
+            <default>true</default>
+        </entry>
+        <entry name="opencodeShowWeekly" type="Bool">
+            <label>Show OpenCode weekly usage</label>
+            <default>true</default>
+        </entry>
+        <entry name="opencodeShowMonthly" type="Bool">
+            <label>Show OpenCode monthly usage</label>
+            <default>true</default>
+        </entry>
+        <entry name="opencodePanelIcon" type="String">
+            <label>OpenCode panel icon style (opencode or tile)</label>
+            <default>opencode</default>
+        </entry>
+        <entry name="opencodeNotifications" type="Bool">
+            <label>Send desktop notifications for OpenCode usage thresholds and quota resets</label>
+            <default>true</default>
+        </entry>
+        <entry name="opencodeProcessVisibility" type="String">
+            <label>OpenCode visibility mode when OpenCode is not running (always, hide_usage, or fully_hidden)</label>
+            <default>always</default>
+        </entry>
     </group>
 </kcfg>

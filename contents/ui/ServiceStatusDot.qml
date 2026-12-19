@@ -16,7 +16,7 @@ import org.kde.kirigami as Kirigami
 RowLayout {
     id: statusDot
 
-    visible: root.serviceStatusKnown
+    visible: root.serviceStatusKnown && root.claudeShown
     spacing: Kirigami.Units.smallSpacing
 
     readonly property color dotColor: root.serviceOutage ? Kirigami.Theme.negativeTextColor

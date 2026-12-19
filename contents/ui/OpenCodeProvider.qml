@@ -1,0 +1,312 @@
+/*
+    SPDX-FileCopyrightText: 2026 izll
+    SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+import QtQuick
+import org.kde.plasma.plasmoid
+import org.kde.plasma.plasma5support as Plasma5Support
+import "usageparse.js" as UsageParse
+
+// Non-visual provider for OpenCode Go usage. It owns a one-shot executable
+// DataSource per run (opencode_usage.sh, constant commands), its own refresh
+// timer with back-off, in-flight guard and parsing, and exposes the parsed
+// state to main.qml. `providerEnabled` and `runState` avoid shadowing
+// Item.enabled and Item.state.
+Item {
+    id: provider
+    visible: false
+    width: 0
+    height: 0
+
+    readonly property bool providerEnabled: Plasmoid.configuration.opencodeEnabled !== false
+    readonly property string scriptPath: Qt.resolvedUrl("../scripts/opencode_usage.sh").toString().replace("file://", "")
+    readonly property string usageCmd: "sh " + shQuote(scriptPath)
+    readonly property string usageQuickCmd: "sh " + shQuote(scriptPath) + " poll-quick"
+
+    // Set by main.qml: whether this provider's usage is actually shown
+    // (enabled, configured and allowed by process visibility).
+    property bool usageShown: false
+
+    function shQuote(s) {
+        return "'" + String(s).replace(/'/g, "'\\''") + "'"
+    }
+
+    // Run guard / refresh
+    property bool runInFlight: false
+    property double runEndedAt: 0
+    property double lastFetchTime: 0
+
+    readonly property int configuredIntervalSec: Math.max(30, Plasmoid.configuration.opencodeRefreshInterval || 60)
+    readonly property int refreshIntervalSec: {
+        if (provider.runState === "nocli")
+            return Math.max(600, provider.configuredIntervalSec)
+        if (provider.runState === "signedout" || provider.runState === "nogo")
+            return Math.max(300, provider.configuredIntervalSec)
+        return provider.configuredIntervalSec
+    }
+    readonly property double staleThresholdMs: provider.configuredIntervalSec * 1000 * 3
+
+    // Parsed state. `runState` stays the last good state while stale data is
+    // kept (configured stays true); errorMsg and isStale say a poll failed.
+    property string runState: "idle"
+    property string cliPath: ""
+    property string workspaceName: ""
+    property string usageUrl: ""
+    property var rolling: null
+    property var weekly: null
+    property var monthly: null
+    property var budgets: []
+    property string errorMsg: ""
+    property bool isStale: false
+    property double lastUpdated: 0
+    property double nowTick: Date.now()
+    property var alertedThresholds: ({})
+
+    readonly property bool configured: provider.runState === "ok" && provider.cliPath !== ""
+    readonly property bool hasRolling: provider.rolling !== null
+    readonly property bool hasWeekly: provider.weekly !== null
+    readonly property bool hasMonthly: provider.monthly !== null
+
+    readonly property real rollingPercent: provider.rolling ? provider.rolling.percent : 0
+    readonly property double rollingResetsAt: provider.rolling ? provider.rolling.resetsAt : 0
+    readonly property bool rollingLimited: provider.rolling ? provider.rolling.limited : false
+    readonly property real weeklyPercent: provider.weekly ? provider.weekly.percent : 0
+    readonly property double weeklyResetsAt: provider.weekly ? provider.weekly.resetsAt : 0
+    readonly property bool weeklyLimited: provider.weekly ? provider.weekly.limited : false
+    readonly property real monthlyPercent: provider.monthly ? provider.monthly.percent : 0
+    readonly property double monthlyResetsAt: provider.monthly ? provider.monthly.resetsAt : 0
+    readonly property bool monthlyLimited: provider.monthly ? provider.monthly.limited : false
+
+    readonly property string lastUpdatedText: provider.lastUpdated > 0
+        ? Qt.formatTime(new Date(provider.lastUpdated), "hh:mm:ss") : ""
+
+    // Time-proportional colour markers (5h, weekly and monthly windows)
+    readonly property real rollingTimePct: provider.elapsedPct(provider.rollingResetsAt, 18000000)
+    readonly property real weeklyTimePct: provider.elapsedPct(provider.weeklyResetsAt, 604800000)
+    readonly property real monthlyTimePct: provider.elapsedPct(provider.monthlyResetsAt, 2592000000)
+
+    readonly property bool opencodeNotifications: Plasmoid.configuration.opencodeNotifications !== false
+    readonly property bool useTimeAware: Plasmoid.configuration.useTimeAwareColors !== false
+
+    function elapsedPct(resetMs, periodMs) {
+        if (!resetMs || resetMs <= 0) return -1
+        var remaining = resetMs - provider.nowTick
+        if (remaining <= 0 || remaining > periodMs) return -1
+        return Math.max(0, Math.min(100, (periodMs - remaining) / periodMs * 100))
+    }
+
+    Translations {
+        id: providerTrans
+        currentLanguage: Plasmoid.configuration.language || "system"
+    }
+
+    // One-shot runner, same pattern as usageRunner in main.qml: connected per
+    // run and disconnected in onNewData. The command text is constant
+    // (usageCmd or usageQuickCmd).
+    Plasma5Support.DataSource {
+        id: opencodeRunner
+        engine: "executable"
+        interval: 0
+        connectedSources: []
+
+        onNewData: function(sourceName, data) {
+            disconnectSource(sourceName)
+            provider.runInFlight = false
+            provider.runEndedAt = Date.now()
+            runWatchdog.stop()
+            provider.handleRun(data["stdout"] || "")
+        }
+    }
+
+    Timer {
+        id: runWatchdog
+        // Longer than the script's worst case (~47 s), so no live run is
+        // abandoned.
+        interval: 120000
+        repeat: false
+        onTriggered: {
+            console.log("OpenCode Usage: usage run did not report back, allowing a new one")
+            opencodeRunner.connectedSources = []
+            provider.runInFlight = false
+            provider.runEndedAt = Date.now()
+        }
+    }
+
+    Timer {
+        id: refreshTimer
+        interval: provider.refreshIntervalSec * 1000
+        running: provider.providerEnabled
+        repeat: true
+        onTriggered: provider.poll(false)
+    }
+
+    Timer {
+        id: clockTimer
+        interval: 30000
+        running: true
+        repeat: true
+        onTriggered: {
+            provider.nowTick = Date.now()
+            if (provider.runState === "ok" && provider.lastUpdated > 0
+                    && Date.now() - provider.lastUpdated > provider.staleThresholdMs)
+                provider.isStale = true
+        }
+    }
+
+    Component.onCompleted: {
+        if (provider.providerEnabled) provider.poll(true)
+    }
+
+    Connections {
+        target: Plasmoid.configuration
+        function onOpencodeEnabledChanged() {
+            if (provider.providerEnabled) provider.poll(true)
+        }
+        function onOpencodeRefreshIntervalChanged() {
+            if (provider.providerEnabled) provider.poll(true)
+        }
+        function onOpencodeShowRollingChanged() {
+            if (provider.providerEnabled) provider.poll(true)
+        }
+        function onOpencodeShowWeeklyChanged() {
+            if (provider.providerEnabled) provider.poll(true)
+        }
+        function onOpencodeShowMonthlyChanged() {
+            if (provider.providerEnabled) provider.poll(true)
+        }
+        function onOpencodePanelIconChanged() {
+            if (provider.providerEnabled) provider.poll(true)
+        }
+        function onOpencodeNotificationsChanged() {
+            if (provider.providerEnabled) provider.poll(true)
+        }
+        function onOpencodeProcessVisibilityChanged() {
+            if (provider.providerEnabled) provider.poll(true)
+        }
+    }
+
+    function poll(force) {
+        if (!provider.providerEnabled) return
+        if (provider.runInFlight) return
+        var now = Date.now()
+        if (!force && provider.lastFetchTime > 0 && now - provider.lastFetchTime < 5000) return
+        // After a NOCLI result, a scheduled re-check skips the login shell;
+        // Refresh and settings changes ask for the full lookup.
+        var quick = !force && provider.runState === "nocli"
+        provider.runInFlight = true
+        provider.lastFetchTime = now
+        provider.runEndedAt = 0
+        runWatchdog.restart()
+        opencodeRunner.connectSource(quick ? provider.usageQuickCmd : provider.usageCmd)
+    }
+
+    function clearMeters() {
+        provider.rolling = null
+        provider.weekly = null
+        provider.monthly = null
+        provider.budgets = []
+    }
+
+    function handleRun(stdout) {
+        var r = UsageParse.parseOpenCodeRun(stdout)
+        if (r.cliPath) provider.cliPath = r.cliPath
+
+        if (r.state === "ok") {
+            provider.runState = "ok"
+            provider.workspaceName = r.workspaceName || ""
+            provider.usageUrl = r.usageUrl || ""
+            provider.rolling = r.rolling
+            provider.weekly = r.weekly
+            provider.monthly = r.monthly
+            provider.budgets = r.budgets || []
+            provider.errorMsg = ""
+            provider.isStale = false
+            provider.lastUpdated = Date.now()
+            provider.nowTick = provider.lastUpdated
+            Qt.callLater(provider.checkAlerts)
+            return
+        }
+
+        if (r.state === "error") {
+            if (provider.runState === "ok" && provider.cliPath !== "") {
+                // A failed poll after good data: keep the last data, dim it.
+                provider.errorMsg = r.error || "error"
+                provider.isStale = true
+            } else {
+                provider.runState = "error"
+                provider.errorMsg = r.error || "error"
+                provider.isStale = false
+                provider.lastUpdated = 0
+                provider.alertedThresholds = ({})
+                provider.clearMeters()
+            }
+            return
+        }
+
+        // nocli / signedout / nogo: not configured, hide the metrics
+        provider.runState = r.state
+        provider.errorMsg = ""
+        provider.isStale = false
+        provider.lastUpdated = 0
+        provider.alertedThresholds = ({})
+        if (r.state === "nocli") provider.cliPath = ""
+        provider.workspaceName = r.workspaceName || ""
+        provider.usageUrl = r.usageUrl || ""
+        provider.clearMeters()
+    }
+
+    function fieldAlert(field, label, percent, timePct, thresholds) {
+        var alerted = provider.alertedThresholds
+        var last = alerted[field] || 0
+
+        if (percent < thresholds[0]) {
+            if (last !== 0) {
+                var reset = Object.assign({}, alerted)
+                reset[field] = 0
+                provider.alertedThresholds = reset
+                if (last >= 95 && percent < 20 && provider.opencodeNotifications)
+                    root.sendNotification(providerTrans.tr("Quota Reset"), label + ": "
+                        + providerTrans.tr("quota has been reset. OpenCode is ready to use again."))
+            }
+            return
+        }
+
+        var crossed = 0
+        for (var i = 0; i < thresholds.length; i++) {
+            if (percent >= thresholds[i]) crossed = thresholds[i]
+        }
+        if (crossed <= last) return
+
+        var updated = Object.assign({}, alerted)
+        updated[field] = crossed
+        provider.alertedThresholds = updated
+
+        if (provider.useTimeAware && crossed < 90 && timePct >= 0 && percent <= timePct) return
+
+        if (provider.opencodeNotifications)
+            root.sendNotification(providerTrans.tr("Usage Notice"), label + " "
+                + providerTrans.tr("usage has reached") + " " + Math.round(percent) + "%")
+    }
+
+    function checkAlerts() {
+        if (!provider.providerEnabled || !provider.usageShown
+                || provider.runState !== "ok" || !provider.configured)
+            return
+        if (provider.hasRolling)
+            fieldAlert("rolling", providerTrans.tr("OpenCode") + " " + providerTrans.tr("Rolling (5h)"),
+                provider.rollingPercent, provider.rollingTimePct, [50, 80, 95])
+        if (provider.hasWeekly)
+            fieldAlert("weekly", providerTrans.tr("OpenCode") + " " + providerTrans.tr("Weekly"),
+                provider.weeklyPercent, provider.weeklyTimePct, [95])
+        if (provider.hasMonthly)
+            fieldAlert("monthly", providerTrans.tr("OpenCode") + " " + providerTrans.tr("Monthly"),
+                provider.monthlyPercent, provider.monthlyTimePct, [95])
+        var list = provider.budgets || []
+        for (var j = 0; j < list.length; j++) {
+            var budget = list[j]
+            fieldAlert("budget_" + j, providerTrans.tr("OpenCode") + " " + providerTrans.tr("Budget"),
+                budget.percent, -1, [50, 80, 95])
+        }
+    }
+}

@@ -16,6 +16,14 @@ PlasmoidItem {
         currentLanguage: Plasmoid.configuration.language || "system"
     }
 
+    // OpenCode Go usage (second provider)
+    OpenCodeProvider {
+        id: opencodeProvider
+        usageShown: root.opencodeUsageShown
+    }
+    // Expose the provider object to the other QML files (ids are not properties)
+    readonly property Item opencode: opencodeProvider
+
     property real sessionUsagePercent: 0
     property real weeklyUsagePercent: 0
     property real sonnetWeeklyPercent: 0
@@ -60,6 +68,26 @@ PlasmoidItem {
         var vis = Plasmoid.configuration.processVisibility || "always"
         return vis === "always" || root.claudeRunning
     }
+
+    // Provider visibility. Claude counts as configured unless its CLI is
+    // missing or it is signed out (a custom endpoint is always configured).
+    // "Configured shown" ignores process visibility so a process-hidden
+    // OpenCode does not change which provider is configured, and the Claude
+    // fallback (used when no provider is configured) stays based on
+    // configuration rather than visibility.
+    readonly property bool claudeConfigured: root.baseUrl !== ""
+        || (!root.signedOut && !root.claudeCliMissing)
+    readonly property string opencodeProcessVis: Plasmoid.configuration.opencodeProcessVisibility || "always"
+    readonly property bool opencodeConfiguredShown: Plasmoid.configuration.opencodeEnabled !== false
+        && root.opencode.configured
+    // Process visibility: hide_usage hides only the meters (the icon remains,
+    // like Claude's icon-only mode); fully_hidden hides the whole OpenCode
+    // group. Both only show OpenCode usage while OpenCode is running.
+    readonly property bool opencodeProcessAllowed: root.opencodeProcessVis === "always" || root.opencodeRunning
+    readonly property bool opencodeUsageShown: root.opencodeConfiguredShown && root.opencodeProcessAllowed
+    readonly property bool opencodeIconShown: root.opencodeConfiguredShown
+        && (root.opencodeProcessVis !== "fully_hidden" || root.opencodeRunning)
+    readonly property bool claudeShown: root.claudeConfigured || !root.opencodeConfiguredShown
 
     property bool hasTokenError: false
     property bool hasRateLimitError: false
@@ -451,12 +479,8 @@ PlasmoidItem {
             var vis = Plasmoid.configuration.processVisibility || "always"
             if (vis !== "always") {
                 root.claudeRunning = running
-                if (vis === "fully_hidden") {
-                    Plasmoid.status = running
-                        ? PlasmaCore.Types.ActiveStatus
-                        : PlasmaCore.Types.HiddenStatus
-                }
             }
+            root.updateWidgetStatus()
 
             // Back from the idle rate: fetch now
             if (running && !wasRunning) {
@@ -465,24 +489,72 @@ PlasmoidItem {
         }
     }
 
+    // OpenCode process visibility (opencodeProcessVisibility): an interactive
+    // OpenCode CLI or the desktop app, not the permanent background service
+    // (`opencode serve --service`), not `opencode api`, and not acp/service
+    // helpers. The widget's own `opencode api` run is ignored while a poll is
+    // in flight and for 10 s after, like processChecker above.
+    property bool opencodeRunning: true
+
+    readonly property bool claudeFullyHidden: (Plasmoid.configuration.processVisibility || "always") === "fully_hidden"
+    readonly property bool opencodeFullyHidden: root.opencodeProcessVis === "fully_hidden"
+    // A fully_hidden provider hides the whole widget only when no other
+    // provider is shown; otherwise just that provider's group/usage is hidden.
+    readonly property bool claudeHidesWidget: root.claudeShown && root.claudeFullyHidden
+        && !root.claudeRunning && !root.opencodeIconShown
+    readonly property bool opencodeHidesWidget: root.opencodeConfiguredShown && root.opencodeFullyHidden
+        && !root.opencodeRunning && !root.claudeShown
+    readonly property bool processHidden: root.claudeHidesWidget || root.opencodeHidesWidget
+    onProcessHiddenChanged: root.updateWidgetStatus()
+
+    Plasma5Support.DataSource {
+        id: opencodeProcessChecker
+        engine: "executable"
+        interval: Math.max(Plasmoid.configuration.processCheckInterval || 30, 5) * 1000
+        connectedSources: (Plasmoid.configuration.opencodeEnabled === false
+            || opencodeProvider.runState === "nocli"
+            || !opencodeProvider.configured) ? []
+            : ["ps -eww -o args= 2>/dev/null | awk '{ exe=$1; sub(/^.*[/]/, \"\", exe); if (exe != \"opencode\" && exe != \"ai.opencode\") next; for (i=2; i<=NF; i++) { if ($i == \"serve\" || $i == \"api\" || $i == \"acp\" || $i == \"service\" || $i == \"--service\") next } print 1; exit }'"]
+
+        onNewData: function(sourceName, data) {
+            if (opencodeProvider.runInFlight || Date.now() - opencodeProvider.runEndedAt < root.ownRunGraceMs) return
+            var running = (data["stdout"] || "").trim().length > 0
+            root.opencodeRunning = running
+            root.updateWidgetStatus()
+        }
+    }
+
     // processChecker runs as soon as its source is connected and corrects the
     // status from there; until then the last known state is used.
+    function updateWidgetStatus() {
+        Plasmoid.status = root.processHidden ? PlasmaCore.Types.HiddenStatus : PlasmaCore.Types.ActiveStatus
+    }
+
     function updateProcessVisibility() {
         var vis = Plasmoid.configuration.processVisibility || "always"
         if (vis === "always") {
             root.claudeRunning = true
-            Plasmoid.status = PlasmaCore.Types.ActiveStatus
-        } else if (vis === "hide_usage") {
-            Plasmoid.status = PlasmaCore.Types.ActiveStatus
-        } else {
-            Plasmoid.status = root.claudeRunning ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
         }
+        root.updateWidgetStatus()
     }
 
     Connections {
         target: Plasmoid.configuration
         function onProcessVisibilityChanged() {
             updateProcessVisibility()
+        }
+        function onOpencodeProcessVisibilityChanged() {
+            root.updateWidgetStatus()
+        }
+        function onOpencodeEnabledChanged() {
+            root.updateWidgetStatus()
+        }
+    }
+
+    Connections {
+        target: root.opencode
+        function onConfiguredChanged() {
+            root.updateWidgetStatus()
         }
     }
 
@@ -1085,6 +1157,7 @@ PlasmoidItem {
         root.rateLimitRetryMs = 0
         root.lastFetchTime = 0
         loadUsage(true)
+        if (Plasmoid.configuration.opencodeEnabled !== false) root.opencode.poll(true)
     }
 
     // Compact representation (panel)
@@ -1646,6 +1719,7 @@ PlasmoidItem {
 
                     // Header
                     RowLayout {
+                        visible: root.claudeShown
                         Layout.fillWidth: true
                         PlasmaComponents.Label {
                             text: i18n.tr("Claude Usage")
@@ -1701,7 +1775,7 @@ PlasmoidItem {
 
                     // Error message
                     Rectangle {
-                        visible: root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
+                        visible: root.claudeShown && root.errorMsg !== "" && !root.hasTokenError && !root.hasRateLimitError
                         Layout.fillWidth: true
                         Layout.preferredHeight: classicErrorCol.implicitHeight + Kirigami.Units.largeSpacing
                         radius: 5
@@ -1748,7 +1822,7 @@ PlasmoidItem {
 
                     // Network error notice (cached data still shown)
                     Rectangle {
-                        visible: root.hasNetworkError
+                        visible: root.claudeShown && root.hasNetworkError
                         Layout.fillWidth: true
                         Layout.preferredHeight: classicNetErrorLabel.implicitHeight + Kirigami.Units.largeSpacing
                         radius: 5
@@ -1767,7 +1841,7 @@ PlasmoidItem {
 
                     // Token error
                     Rectangle {
-                        visible: root.hasTokenError
+                        visible: root.claudeShown && root.hasTokenError
                         Layout.fillWidth: true
                         Layout.preferredHeight: classicTokenErrorCol.implicitHeight + Kirigami.Units.largeSpacing
                         radius: 5
@@ -1802,7 +1876,7 @@ PlasmoidItem {
 
                     // Rate limit error
                     Rectangle {
-                        visible: root.hasRateLimitError
+                        visible: root.claudeShown && root.hasRateLimitError
                         Layout.fillWidth: true
                         Layout.preferredHeight: classicRateLimitCol.implicitHeight + Kirigami.Units.largeSpacing
                         radius: 5
@@ -1833,6 +1907,7 @@ PlasmoidItem {
                     }
 
                     Rectangle {
+                        visible: root.claudeShown
                         Layout.fillWidth: true
                         height: 1
                         color: Kirigami.Theme.disabledTextColor
@@ -1843,6 +1918,7 @@ PlasmoidItem {
                     Repeater {
                         model: {
                             void(root.extraVisible, root.tokenStats, root.usageSamples, root.installations, root.parsedQuickLinks)
+                            if (!root.claudeShown) return []
                             return fullRepItem.classicCardOrder.filter(function(c) {
                                 return c.enabled && fullRepItem.classicCardComponents[c.id] !== undefined && fullRepItem.classicCardVisible(c.id)
                             })
@@ -1870,8 +1946,191 @@ PlasmoidItem {
                         }
                     }
 
+                    // OpenCode Go section
+                    ColumnLayout {
+                        visible: root.opencodeConfiguredShown
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Rectangle {
+                            visible: root.claudeShown
+                            Layout.fillWidth: true
+                            Layout.topMargin: 2
+                            Layout.bottomMargin: 2
+                            height: 1
+                            color: Kirigami.Theme.disabledTextColor
+                            opacity: 0.3
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Kirigami.Icon {
+                                source: (Plasmoid.configuration.opencodePanelIcon || "opencode") === "tile"
+                                    ? Qt.resolvedUrl("../icons/opencode-tile.svg")
+                                    : Qt.resolvedUrl("../icons/opencode.svg")
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                            }
+                            PlasmaComponents.Label {
+                                text: i18n.tr("OpenCode Go")
+                                font.bold: true
+                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            }
+                            PlasmaComponents.Label {
+                                visible: root.opencode.workspaceName !== ""
+                                Layout.fillWidth: true
+                                text: root.opencode.workspaceName
+                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                color: Kirigami.Theme.disabledTextColor
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Repeater {
+                            model: root.opencodeMeters
+
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    PlasmaComponents.Label {
+                                        text: modelData.label + (modelData.limited ? " ●" : "")
+                                        font.bold: true
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    PlasmaComponents.Label {
+                                        text: Math.round(root.shown(modelData.percent)) + "%"
+                                        color: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
+                                        font.bold: true
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    height: root.classicBarHeight
+                                    radius: root.classicBarHeight / 2
+                                    color: Kirigami.Theme.backgroundColor
+                                    border.color: Kirigami.Theme.disabledTextColor
+                                    border.width: 1
+
+                                    Rectangle {
+                                        width: parent.width * Math.min(root.shown(modelData.percent) / 100, 1)
+                                        height: parent.height
+                                        radius: root.classicBarHeight / 2
+                                        color: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
+                                    }
+                                    Rectangle {
+                                        visible: root.useTimeAware && modelData.timePct >= 0
+                                        x: parent.width * Math.min(root.shownTime(modelData.timePct) / 100, 1) - width / 2
+                                        y: -Math.round(2 * root.metricsScale)
+                                        width: Math.max(2, Math.round(2 * root.metricsScale))
+                                        height: parent.height + Math.round(4 * root.metricsScale)
+                                        color: Kirigami.Theme.textColor
+                                        opacity: 0.6
+                                    }
+                                }
+
+                                PlasmaComponents.Label {
+                                    visible: text !== ""
+                                    text: {
+                                        var parts = []
+                                        if (modelData.limited) parts.push(i18n.tr("Limited"))
+                                        if (modelData.resetsAt > 0) {
+                                            var remaining = root.formatTimeRemaining(new Date(modelData.resetsAt))
+                                            if (remaining !== "") parts.push(i18n.tr("Resets:") + " " + remaining)
+                                        }
+                                        return parts.join(" · ")
+                                    }
+                                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                    color: Kirigami.Theme.disabledTextColor
+                                }
+                            }
+                        }
+
+                        PlasmaComponents.Label {
+                            visible: root.opencode.budgets.length > 0
+                            text: i18n.tr("Budgets")
+                            font.bold: true
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        }
+
+                        Repeater {
+                            model: root.opencode.budgets
+
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    PlasmaComponents.Label {
+                                        text: root.formatUsd(modelData.spentUsd) + " / " + root.formatUsd(modelData.limitUsd)
+                                        font.bold: true
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    PlasmaComponents.Label {
+                                        text: Math.round(modelData.percent) + "%"
+                                        color: root.getUsageColor(modelData.percent)
+                                        font.bold: true
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    height: root.classicBarHeight
+                                    radius: root.classicBarHeight / 2
+                                    color: Kirigami.Theme.backgroundColor
+                                    border.color: Kirigami.Theme.disabledTextColor
+                                    border.width: 1
+
+                                    Rectangle {
+                                        width: parent.width * Math.min(modelData.percent / 100, 1)
+                                        height: parent.height
+                                        radius: root.classicBarHeight / 2
+                                        color: root.getUsageColor(modelData.percent)
+                                    }
+                                }
+
+                                PlasmaComponents.Label {
+                                    visible: text !== ""
+                                    text: root.opencodeMeterNote(modelData)
+                                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                    color: Kirigami.Theme.disabledTextColor
+                                }
+                            }
+                        }
+
+                        PlasmaComponents.Label {
+                            visible: root.opencode.isStale
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: "⚠ " + (root.opencode.errorMsg !== ""
+                                ? root.opencode.errorMsg
+                                : i18n.tr("Network error - showing cached data"))
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            color: Kirigami.Theme.neutralTextColor
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Item { Layout.fillWidth: true }
+                            PlasmaComponents.Button {
+                                visible: root.opencode.usageUrl !== ""
+                                text: i18n.tr("Usage page")
+                                icon.name: "internet-web-browser"
+                                onClicked: Qt.openUrlExternally(root.opencode.usageUrl)
+                            }
+                        }
+                    }
+
                     PlasmaComponents.Label {
-                        visible: (Plasmoid.configuration.refreshInterval || 5) < 5
+                        visible: root.claudeShown && (Plasmoid.configuration.refreshInterval || 5) < 5
                         text: "⚠ " + i18n.tr("Values under 5 min may cause rate limiting")
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                         color: Kirigami.Theme.neutralTextColor
@@ -1893,7 +2152,7 @@ PlasmoidItem {
                     }
 
                     Rectangle {
-                        visible: root.updateAvailable
+                        visible: root.claudeShown && root.updateAvailable
                         Layout.fillWidth: true
                         Layout.preferredHeight: classicUpdateRow.implicitHeight + Kirigami.Units.smallSpacing * 2
                         radius: Kirigami.Units.cornerRadius
@@ -1923,8 +2182,13 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
                         PlasmaComponents.Label {
-                            text: root.lastUpdate !== "" ? i18n.tr("Updated:") + " " + root.lastUpdate
-                                : (root.hasKnownError && !root.isLoading ? "" : i18n.tr("Loading..."))
+                            text: {
+                                var updated = root.claudeShown ? root.lastUpdate : ""
+                                if (updated === "" && root.opencodeConfiguredShown) updated = root.opencode.lastUpdatedText
+                                if (updated !== "") return i18n.tr("Updated:") + " " + updated
+                                var known = root.claudeShown ? root.hasKnownError : false
+                                return known && !root.isLoading ? "" : i18n.tr("Loading...")
+                            }
                             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                             color: Kirigami.Theme.disabledTextColor
                         }
@@ -2378,6 +2642,41 @@ PlasmoidItem {
     }
     readonly property string percentSuffix: root.showRemaining ? " " + i18n.tr("left") : ""
 
+    // OpenCode meters for the popup/tooltip: only the enabled ones with data.
+    readonly property var opencodeMeters: {
+        var list = []
+        if (!root.opencodeConfiguredShown) return list
+        var p = root.opencode
+        if (Plasmoid.configuration.opencodeShowRolling !== false && p.hasRolling)
+            list.push({ id: "rolling", label: i18n.tr("Rolling (5h)"), percent: p.rollingPercent,
+                        timePct: p.rollingTimePct, resetsAt: p.rollingResetsAt, limited: p.rollingLimited })
+        if (Plasmoid.configuration.opencodeShowWeekly !== false && p.hasWeekly)
+            list.push({ id: "weekly", label: i18n.tr("Weekly"), percent: p.weeklyPercent,
+                        timePct: p.weeklyTimePct, resetsAt: p.weeklyResetsAt, limited: p.weeklyLimited })
+        if (Plasmoid.configuration.opencodeShowMonthly !== false && p.hasMonthly)
+            list.push({ id: "monthly", label: i18n.tr("Monthly"), percent: p.monthlyPercent,
+                        timePct: p.monthlyTimePct, resetsAt: p.monthlyResetsAt, limited: p.monthlyLimited })
+        return list
+    }
+
+    // Optional small note after an OpenCode row: "Limited · 3h 12m"
+    function opencodeMeterNote(meter) {
+        if (!meter) return ""
+        var parts = []
+        if (meter.limited) parts.push(i18n.tr("Limited"))
+        if (meter.resetsAt > 0) {
+            var remaining = root.formatTimeRemaining(new Date(meter.resetsAt))
+            if (remaining !== "") parts.push(remaining)
+        }
+        return parts.join(" · ")
+    }
+
+    function formatUsd(amount) {
+        var n = Number(amount)
+        if (isNaN(n)) n = 0
+        return "$" + n.toFixed(2)
+    }
+
     function isNewerVersion(a, b) {
         var pa = a.split(".").map(Number)
         var pb = b.split(".").map(Number)
@@ -2483,9 +2782,7 @@ PlasmoidItem {
 
     // "Fully hide widget" sets HiddenStatus, which panels and the system tray honour but
     // the desktop containment does not. On the desktop, hide content and background instead.
-    readonly property bool desktopHidden: !isOnPanel
-        && (Plasmoid.configuration.processVisibility || "always") === "fully_hidden"
-        && !root.claudeRunning
+    readonly property bool desktopHidden: !isOnPanel && root.processHidden
 
     Plasmoid.backgroundHints: (root.useCustomBackground || root.desktopHidden) ? PlasmaCore.Types.NoBackground : PlasmaCore.Types.DefaultBackground
 
@@ -2506,35 +2803,57 @@ PlasmoidItem {
     }
 
     Plasmoid.icon: "claude-usage-widget"
-    toolTipMainText: i18n.tr("Claude Usage")
+    toolTipMainText: root.claudeShown && root.opencodeConfiguredShown ? i18n.tr("AI Usage")
+        : (root.opencodeConfiguredShown && !root.claudeShown ? i18n.tr("OpenCode Go") : i18n.tr("Claude Usage"))
     toolTipSubText: {
-        if (!root.metricsVisible)
-            return root.signedOut && !root.baseUrl ? root.errorTitle + " - " + root.signInHint : root.errorMsg
         var parts = []
-        if (Plasmoid.configuration.showSession !== false) {
-            var sessionStr = i18n.tr("Session (5hr)") + ": " + Math.round(root.shown(root.sessionUsagePercent)) + "%" + root.percentSuffix
-            var sessionRemaining = formatTimeRemaining(root.sessionResetTime)
-            if (sessionRemaining) sessionStr += " (" + sessionRemaining + ")"
-            parts.push(sessionStr)
+        if (root.claudeShown) {
+            if (!root.metricsVisible) {
+                var claudeError = root.signedOut && !root.baseUrl ? root.errorTitle + " - " + root.signInHint : root.errorMsg
+                if (!root.opencodeConfiguredShown) return claudeError
+                if (claudeError !== "") parts.push(claudeError)
+            } else {
+                if (Plasmoid.configuration.showSession !== false) {
+                    var sessionStr = i18n.tr("Session (5hr)") + ": " + Math.round(root.shown(root.sessionUsagePercent)) + "%" + root.percentSuffix
+                    var sessionRemaining = formatTimeRemaining(root.sessionResetTime)
+                    if (sessionRemaining) sessionStr += " (" + sessionRemaining + ")"
+                    parts.push(sessionStr)
+                }
+                if (Plasmoid.configuration.showWeekly !== false) {
+                    var weeklyStr = i18n.tr("Weekly (7day)") + ": " + Math.round(root.shown(root.weeklyUsagePercent)) + "%" + root.percentSuffix
+                    var weeklyRemaining = formatTimeRemaining(root.weeklyResetTime)
+                    if (weeklyRemaining) weeklyStr += " (" + weeklyRemaining + ")"
+                    parts.push(weeklyStr)
+                }
+                for (var i = 0; i < root.modelLimits.length; i++) {
+                    if (root.isModelShownInPanel(root.modelLimits[i].label))
+                        parts.push(root.modelLimits[i].label + ": " + Math.round(root.shown(root.modelLimits[i].percent)) + "%" + root.percentSuffix)
+                }
+                if (root.dailyTarget)
+                    parts.push(i18n.tr("Today") + ": " + root.dailyTargetText + (root.dailyTargetIdle ? "" : root.percentSuffix)
+                        + (root.dailyTarget.since !== null
+                            ? " (" + i18n.tr("Counted from:") + " " + Qt.formatTime(new Date(root.dailyTarget.since), "hh:mm") + ")"
+                            : ""))
+                if (root.serviceProblem) {
+                    for (var j = 0; j < root.serviceIssues.length; j++)
+                        parts.push("⚠ " + root.serviceIssues[j].name + ": " + root.serviceStatusText(root.serviceIssues[j].status))
+                }
+            }
         }
-        if (Plasmoid.configuration.showWeekly !== false) {
-            var weeklyStr = i18n.tr("Weekly (7day)") + ": " + Math.round(root.shown(root.weeklyUsagePercent)) + "%" + root.percentSuffix
-            var weeklyRemaining = formatTimeRemaining(root.weeklyResetTime)
-            if (weeklyRemaining) weeklyStr += " (" + weeklyRemaining + ")"
-            parts.push(weeklyStr)
-        }
-        for (var i = 0; i < root.modelLimits.length; i++) {
-            if (root.isModelShownInPanel(root.modelLimits[i].label))
-                parts.push(root.modelLimits[i].label + ": " + Math.round(root.shown(root.modelLimits[i].percent)) + "%" + root.percentSuffix)
-        }
-        if (root.dailyTarget)
-            parts.push(i18n.tr("Today") + ": " + root.dailyTargetText + (root.dailyTargetIdle ? "" : root.percentSuffix)
-                + (root.dailyTarget.since !== null
-                    ? " (" + i18n.tr("Counted from:") + " " + Qt.formatTime(new Date(root.dailyTarget.since), "hh:mm") + ")"
-                    : ""))
-        if (root.serviceProblem) {
-            for (var j = 0; j < root.serviceIssues.length; j++)
-                parts.push("⚠ " + root.serviceIssues[j].name + ": " + root.serviceStatusText(root.serviceIssues[j].status))
+        if (root.opencodeConfiguredShown) {
+            var opencodeParts = []
+            var meters = root.opencodeMeters
+            for (var k = 0; k < meters.length; k++) {
+                var meter = meters[k]
+                var label = meter.id === "rolling" ? i18n.tr("5h")
+                    : (meter.id === "weekly" ? i18n.tr("Weekly") : i18n.tr("Monthly"))
+                var meterStr = label + " " + Math.round(root.shown(meter.percent)) + "%" + root.percentSuffix
+                var meterRemaining = meter.resetsAt > 0 ? root.formatTimeRemaining(new Date(meter.resetsAt)) : ""
+                if (meterRemaining) meterStr += " (" + meterRemaining + ")"
+                opencodeParts.push(meterStr)
+            }
+            if (opencodeParts.length > 0)
+                parts.push(i18n.tr("OpenCode") + ": " + opencodeParts.join(" · "))
         }
         return parts.join(" | ")
     }

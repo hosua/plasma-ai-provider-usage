@@ -44,4 +44,9 @@ ConfigModel {
         icon: "user-identity"
         source: "configAccount.qml"
     }
+    ConfigCategory {
+        name: configModel.trans.tr("OpenCode")
+        icon: "utilities-terminal"
+        source: "configOpenCode.qml"
+    }
 }

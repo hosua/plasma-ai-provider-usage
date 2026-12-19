@@ -19,7 +19,7 @@ Rectangle {
         : Kirigami.Theme.neutralTextColor
     readonly property int padding: card.classic ? Kirigami.Units.smallSpacing : Kirigami.Units.largeSpacing
 
-    visible: root.serviceProblem
+    visible: root.serviceProblem && root.claudeShown
     Layout.fillWidth: true
     Layout.bottomMargin: card.classic ? Kirigami.Units.smallSpacing : 0
     implicitHeight: content.implicitHeight + card.padding * 2
