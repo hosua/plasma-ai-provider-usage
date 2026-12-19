@@ -76,7 +76,7 @@ kpackagetool6 -t Plasma/Applet -i .
 Right-click the widget and select **Configure...** to open the settings. They are grouped into tabs:
 
 - **General**: language, refresh interval, notifications, update checks, service status, colors, visibility when Claude is not running
-- **Panel**: style, what to show, layout, metrics size, margin, ring center and logo size, window labels, icon
+- **Panel**: style, what to show, layout, primary-provider-only mode (show only Claude or only OpenCode in the panel and reveal the other provider on hover or while the popup is open; falls back to the shown provider if the primary is unavailable), metrics size, margin, ring center and logo size, window labels, icon
 - **Popup**: card or classic style, scrolling, desktop background opacity, card order, quick links
 - **Account**: Claude config folder, custom usage endpoint, proxy
 - **OpenCode**: enable the OpenCode Go provider, its refresh interval (30 s or more, default 60 s), rolling/weekly/monthly visibility, panel icon, notifications, visibility when OpenCode is not running, and the detected sign-in/workspace/CLI state
@@ -115,6 +115,10 @@ When a base URL is configured, the widget authenticates with `x-api-key`. Leave 
 ### Proxy (optional)
 
 Claude Code takes an HTTP or HTTPS proxy, so an `http://` or `https://` value is passed to it as `HTTPS_PROXY`. A SOCKS proxy (`socks5h://...`) only applies to the widget's own `curl` requests (service status, update checks); for the usage, export `HTTPS_PROXY` in your session instead.
+
+### Primary-provider-only panel (optional)
+
+On the **Panel** tab, turn on **Show only the primary provider (others on hover)** and choose the **Primary provider** (Claude or OpenCode). While enabled and both providers are shown, only the primary provider's panel group is displayed; the other provider's icon and meters (including Claude's model and Today meters when Claude is not primary) appear while the pointer is over the widget, and stay visible while the popup is expanded. A 300 ms leave delay keeps the panel from flickering when its width changes. If the selected primary provider is not shown (not configured or process-hidden), the other shown provider stays visible so the panel never goes empty. The tooltip and popup still show all shown providers.
 
 ## How It Works
 

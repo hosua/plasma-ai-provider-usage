@@ -20,6 +20,8 @@ KCM.SimpleKCM {
     property bool cfg_showWeekly
     property string cfg_showModelLimits
     property string cfg_panelLayout
+    property bool cfg_primaryProviderOnly
+    property string cfg_primaryProvider
     property int cfg_metricsScale
     property int cfg_panelMargin
     property string cfg_ringCenter
@@ -116,6 +118,21 @@ KCM.SimpleKCM {
             model: [tr("Horizontal"), tr("Vertical")]
             currentIndex: cfg_panelLayout === "vertical" ? 1 : 0
             onActivated: function(index) { cfg_panelLayout = index === 1 ? "vertical" : "horizontal" }
+        }
+
+        QQC2.CheckBox {
+            Kirigami.FormData.label: tr("Show in panel:")
+            text: tr("Show only the primary provider (others on hover)")
+            checked: cfg_primaryProviderOnly
+            onCheckedChanged: cfg_primaryProviderOnly = checked
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: tr("Primary provider")
+            model: [tr("Claude"), tr("OpenCode")]
+            currentIndex: (cfg_primaryProvider || "claude") === "opencode" ? 1 : 0
+            enabled: cfg_primaryProviderOnly
+            onActivated: function(index) { cfg_primaryProvider = index === 1 ? "opencode" : "claude" }
         }
 
         RowLayout {

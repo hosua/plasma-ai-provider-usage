@@ -210,7 +210,10 @@ QtObject {
             "Error:": "Error:",
             "quota has been reset. OpenCode is ready to use again.": "quota has been reset. OpenCode is ready to use again.",
             "AI Usage": "AI Usage",
-            "Tile": "Tile"
+            "Tile": "Tile",
+            "Show only the primary provider (others on hover)": "Show only the primary provider (others on hover)",
+            "Primary provider": "Primary provider",
+            "Claude": "Claude"
         },
         "hu_HU": {
             "weekly usage": "heti használat",
@@ -406,7 +409,10 @@ QtObject {
             "Error:": "Hiba:",
             "quota has been reset. OpenCode is ready to use again.": "a kvóta visszaállt. Az OpenCode újra használható.",
             "AI Usage": "AI használat",
-            "Tile": "Csempe"
+            "Tile": "Csempe",
+            "Show only the primary provider (others on hover)": "Csak az elsődleges szolgáltató megjelenítése (a többiek rámutatáskor)",
+            "Primary provider": "Elsődleges szolgáltató",
+            "Claude": "Claude"
         },
         "de_DE": {
             "weekly usage": "wöchentliche Nutzung",
@@ -595,7 +601,10 @@ QtObject {
             "Error:": "Fehler:",
             "quota has been reset. OpenCode is ready to use again.": "das Kontingent wurde zurückgesetzt. OpenCode ist wieder einsatzbereit.",
             "AI Usage": "KI-Nutzung",
-            "Tile": "Kachel"
+            "Tile": "Kachel",
+            "Show only the primary provider (others on hover)": "Nur den primären Anbieter anzeigen (andere bei Hover)",
+            "Primary provider": "Primärer Anbieter",
+            "Claude": "Claude"
         },
         "fr_FR": {
             "weekly usage": "utilisation hebdomadaire",
@@ -784,7 +793,10 @@ QtObject {
             "Error:": "Erreur :",
             "quota has been reset. OpenCode is ready to use again.": "le quota a été réinitialisé. OpenCode est de nouveau disponible.",
             "AI Usage": "Utilisation IA",
-            "Tile": "Tuile"
+            "Tile": "Tuile",
+            "Show only the primary provider (others on hover)": "Afficher uniquement le fournisseur principal (les autres au survol)",
+            "Primary provider": "Fournisseur principal",
+            "Claude": "Claude"
         },
         "es_ES": {
             "weekly usage": "uso semanal",
@@ -973,7 +985,10 @@ QtObject {
             "Error:": "Error:",
             "quota has been reset. OpenCode is ready to use again.": "la cuota se ha restablecido. OpenCode está listo para usarse de nuevo.",
             "AI Usage": "Uso de IA",
-            "Tile": "Mosaico"
+            "Tile": "Mosaico",
+            "Show only the primary provider (others on hover)": "Mostrar solo el proveedor principal (los demás al pasar el cursor)",
+            "Primary provider": "Proveedor principal",
+            "Claude": "Claude"
         },
         "it_IT": {
             "weekly usage": "utilizzo settimanale",
@@ -1162,7 +1177,10 @@ QtObject {
             "Error:": "Errore:",
             "quota has been reset. OpenCode is ready to use again.": "la quota è stata reimpostata. OpenCode è di nuovo utilizzabile.",
             "AI Usage": "Utilizzo IA",
-            "Tile": "Piastrella"
+            "Tile": "Piastrella",
+            "Show only the primary provider (others on hover)": "Mostra solo il provider principale (gli altri al passaggio del mouse)",
+            "Primary provider": "Provider principale",
+            "Claude": "Claude"
         },
         "pt_BR": {
             "These options apply only when the widget is in a panel.": "Estas opções só valem quando o widget está num painel.",
@@ -1351,7 +1369,10 @@ QtObject {
             "Error:": "Erro:",
             "quota has been reset. OpenCode is ready to use again.": "a cota foi redefinida. O OpenCode está pronto para uso novamente.",
             "AI Usage": "Uso de IA",
-            "Tile": "Bloco"
+            "Tile": "Bloco",
+            "Show only the primary provider (others on hover)": "Mostrar apenas o provedor principal (os outros ao passar o mouse)",
+            "Primary provider": "Provedor principal",
+            "Claude": "Claude"
         },
         "ru_RU": {
             "weekly usage": "недельное использование",
@@ -1540,7 +1561,10 @@ QtObject {
             "Error:": "Ошибка:",
             "quota has been reset. OpenCode is ready to use again.": "квота сброшена. OpenCode снова готов к работе.",
             "AI Usage": "Использование ИИ",
-            "Tile": "Плитка"
+            "Tile": "Плитка",
+            "Show only the primary provider (others on hover)": "Показывать только основного провайдера (остальные при наведении)",
+            "Primary provider": "Основной провайдер",
+            "Claude": "Claude"
         },
         "pl_PL": {
             "weekly usage": "tygodniowe użycie",
@@ -1729,7 +1753,10 @@ QtObject {
             "Error:": "Błąd:",
             "quota has been reset. OpenCode is ready to use again.": "limit został zresetowany. OpenCode jest ponownie gotowy do użycia.",
             "AI Usage": "Użycie AI",
-            "Tile": "Kafelek"
+            "Tile": "Kafelek",
+            "Show only the primary provider (others on hover)": "Pokazuj tylko głównego dostawcę (pozostałych po najechaniu)",
+            "Primary provider": "Główny dostawca",
+            "Claude": "Claude"
         },
         "nl_NL": {
             "weekly usage": "wekelijks gebruik",
@@ -1918,7 +1945,10 @@ QtObject {
             "Error:": "Fout:",
             "quota has been reset. OpenCode is ready to use again.": "het quotum is gereset. OpenCode is weer klaar voor gebruik.",
             "AI Usage": "AI-gebruik",
-            "Tile": "Tegel"
+            "Tile": "Tegel",
+            "Show only the primary provider (others on hover)": "Alleen de primaire aanbieder tonen (overige bij hover)",
+            "Primary provider": "Primaire aanbieder",
+            "Claude": "Claude"
         },
         "tr_TR": {
             "weekly usage": "haftalık kullanım",
@@ -2107,7 +2137,10 @@ QtObject {
             "Error:": "Hata:",
             "quota has been reset. OpenCode is ready to use again.": "kota sıfırlandı. OpenCode yeniden kullanıma hazır.",
             "AI Usage": "Yapay zeka kullanımı",
-            "Tile": "Kutucuk"
+            "Tile": "Kutucuk",
+            "Show only the primary provider (others on hover)": "Yalnızca birincil sağlayıcıyı göster (diğerleri üzerine gelince)",
+            "Primary provider": "Birincil sağlayıcı",
+            "Claude": "Claude"
         },
         "ja_JP": {
             "weekly usage": "週間使用量",
@@ -2296,7 +2329,10 @@ QtObject {
             "Error:": "エラー:",
             "quota has been reset. OpenCode is ready to use again.": "クォータがリセットされました。OpenCode を再び利用できます。",
             "AI Usage": "AI 使用量",
-            "Tile": "タイル"
+            "Tile": "タイル",
+            "Show only the primary provider (others on hover)": "プライマリプロバイダーのみ表示 (他はホバーで表示)",
+            "Primary provider": "プライマリプロバイダー",
+            "Claude": "Claude"
         },
         "ko_KR": {
             "weekly usage": "주간 사용량",
@@ -2485,7 +2521,10 @@ QtObject {
             "Error:": "오류:",
             "quota has been reset. OpenCode is ready to use again.": "할당량이 초기화되었습니다. OpenCode를 다시 사용할 수 있습니다.",
             "AI Usage": "AI 사용량",
-            "Tile": "타일"
+            "Tile": "타일",
+            "Show only the primary provider (others on hover)": "기본 제공자만 표시 (나머지는 마우스 오버 시)",
+            "Primary provider": "기본 제공자",
+            "Claude": "Claude"
         },
         "zh_CN": {
             "weekly usage": "每周使用量",
@@ -2674,7 +2713,10 @@ QtObject {
             "Error:": "错误：",
             "quota has been reset. OpenCode is ready to use again.": "配额已重置。OpenCode 已可再次使用。",
             "AI Usage": "AI 用量",
-            "Tile": "磁贴"
+            "Tile": "磁贴",
+            "Show only the primary provider (others on hover)": "仅显示主要提供商（其他在悬停时显示）",
+            "Primary provider": "主要提供商",
+            "Claude": "Claude"
         },
         "zh_TW": {
             "weekly usage": "每週使用量",
@@ -2863,7 +2905,10 @@ QtObject {
             "Error:": "錯誤：",
             "quota has been reset. OpenCode is ready to use again.": "配額已重設。OpenCode 已可再次使用。",
             "AI Usage": "AI 用量",
-            "Tile": "磁磚"
+            "Tile": "磁磚",
+            "Show only the primary provider (others on hover)": "僅顯示主要提供者（其他在懸停時顯示）",
+            "Primary provider": "主要提供者",
+            "Claude": "Claude"
         }
     })
 

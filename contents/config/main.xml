@@ -18,6 +18,14 @@
             <label>Panel layout direction (horizontal or vertical)</label>
             <default>horizontal</default>
         </entry>
+        <entry name="primaryProviderOnly" type="Bool">
+            <label>Show only the primary provider in the panel (others on hover)</label>
+            <default>false</default>
+        </entry>
+        <entry name="primaryProvider" type="String">
+            <label>Primary provider in the panel (claude or opencode)</label>
+            <default>claude</default>
+        </entry>
         <entry name="showIcon" type="Bool">
             <label>Show Claude icon in panel</label>
             <default>true</default>
