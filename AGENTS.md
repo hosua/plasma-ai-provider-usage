@@ -29,8 +29,7 @@ sh tests/runner_test.sh                                              # usage_rep
 To try a change:
 
 ```bash
-./install.sh                                 # copies contents/ and metadata.json to ~/.local/share/plasma/plasmoids/
-kquitapp6 plasmashell && kstart plasmashell  # reload the widget
+./install.sh                                 # installs the widget and restarts a running Plasma (--no-restart skips)
 journalctl --user -f | grep -i claude        # watch QML errors and logs
 /usr/lib/qt6/bin/qmllint contents/ui/*.qml   # catch syntax and type errors
 ```

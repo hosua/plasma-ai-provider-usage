@@ -87,9 +87,8 @@ From `claude auth status --json` `planTier`:
 
 1. Parser: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/parse_test.qml`
 2. Runner: `sh tests/runner_test.sh`
-3. Install: `./install.sh`
-4. Restart Plasma: `kquitapp6 plasmashell && kstart plasmashell`
-5. Check logs: `journalctl --user -f | grep -i claude`
+3. Install: `./install.sh` (restarts a running Plasma session without restarting the script; pass `--no-restart` to skip the restart and print the manual hint)
+4. Check logs: `journalctl --user -f | grep -i claude`
 
 ## Common Issues
 

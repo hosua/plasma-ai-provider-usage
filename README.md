@@ -250,7 +250,7 @@ The base URL in the widget settings doesn't point to a valid API. Make sure you'
 ```
 claude-usage-widget/
 ├── metadata.json              # Widget metadata
-├── install.sh                 # Installation script
+├── install.sh                 # Installs the widget and restarts Plasma (--no-restart skips the restart)
 ├── contents/
 │   ├── config/
 │   │   ├── config.qml         # Settings tabs
