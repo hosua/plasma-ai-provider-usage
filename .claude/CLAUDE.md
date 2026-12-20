@@ -27,6 +27,7 @@ The widget is **pure QML** plus one shell script:
 - `contents/ui/CompactView.qml` - Panel (ring / text / bar / segments), Claude and OpenCode groups, primary-provider-only hover reveal
 - `contents/ui/UsageRing.qml` - Progress ring; its `Shape` (CurveRenderer) lives in a `Loader` active only while the ring is visible with size > 0 (avoids Qt 6.8 CurveRenderer not drawing a Shape first laid out hidden)
 - `contents/ui/FullView.qml` - Card popup (the classic popup is in `main.qml`), Claude cards and OpenCode Go card
+- `contents/ui/Tooltip.qml` - Panel hover tooltip (`PlasmoidItem.toolTipItem`): provider sections with icon/name headers, one metric per line, percentage colours matching the meters
 - `contents/ui/config*.qml` - Settings tabs (General, Panel, Popup, Account); `contents/config/config.qml` lists them
 - `contents/ui/CacheStore.qml` - Usage cache in LocalStorage
 - `contents/ui/Translations.qml` - All UI strings, 15 languages

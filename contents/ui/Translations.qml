@@ -203,7 +203,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Applies to all providers (Claude Code and OpenCode).",
             "When a provider is not running:": "When a provider is not running:",
             "Panel meters": "Panel meters",
-            "Panel layout": "Panel layout"
+            "Panel layout": "Panel layout",
+            "until quota reset": "until quota reset"
         },
         "hu_HU": {
             "weekly usage": "heti használat",
@@ -392,7 +393,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Minden szolgáltatóra vonatkozik (Claude Code és OpenCode).",
             "When a provider is not running:": "Amikor egy szolgáltató nem fut:",
             "Panel meters": "Panel mérők",
-            "Panel layout": "Panel elrendezés"
+            "Panel layout": "Panel elrendezés",
+            "until quota reset": "a kvóta visszaállításáig"
         },
         "de_DE": {
             "weekly usage": "wöchentliche Nutzung",
@@ -574,7 +576,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Gilt für alle Anbieter (Claude Code und OpenCode).",
             "When a provider is not running:": "Wenn ein Anbieter nicht läuft:",
             "Panel meters": "Panel-Anzeigen",
-            "Panel layout": "Panel-Layout"
+            "Panel layout": "Panel-Layout",
+            "until quota reset": "bis zum Zurücksetzen des Kontingents"
         },
         "fr_FR": {
             "weekly usage": "utilisation hebdomadaire",
@@ -756,7 +759,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "S'applique à tous les fournisseurs (Claude Code et OpenCode).",
             "When a provider is not running:": "Quand un fournisseur ne fonctionne pas :",
             "Panel meters": "Compteurs du panneau",
-            "Panel layout": "Disposition du panneau"
+            "Panel layout": "Disposition du panneau",
+            "until quota reset": "jusqu'à la réinitialisation du quota"
         },
         "es_ES": {
             "weekly usage": "uso semanal",
@@ -938,7 +942,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Se aplica a todos los proveedores (Claude Code y OpenCode).",
             "When a provider is not running:": "Cuando un proveedor no está en ejecución:",
             "Panel meters": "Medidores del panel",
-            "Panel layout": "Diseño del panel"
+            "Panel layout": "Diseño del panel",
+            "until quota reset": "hasta que se reinicie la cuota"
         },
         "it_IT": {
             "weekly usage": "utilizzo settimanale",
@@ -1120,7 +1125,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Si applica a tutti i provider (Claude Code e OpenCode).",
             "When a provider is not running:": "Quando un provider non è in esecuzione:",
             "Panel meters": "Indicatori del pannello",
-            "Panel layout": "Layout pannello"
+            "Panel layout": "Layout pannello",
+            "until quota reset": "fino al ripristino della quota"
         },
         "pt_BR": {
             "These options apply only when the widget is in a panel.": "Estas opções só valem quando o widget está num painel.",
@@ -1302,7 +1308,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Aplica-se a todos os provedores (Claude Code e OpenCode).",
             "When a provider is not running:": "Quando um provedor não está em execução:",
             "Panel meters": "Medidores do painel",
-            "Panel layout": "Layout do painel"
+            "Panel layout": "Layout do painel",
+            "until quota reset": "até a redefinição da cota"
         },
         "ru_RU": {
             "weekly usage": "недельное использование",
@@ -1484,7 +1491,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Применяется ко всем поставщикам (Claude Code и OpenCode).",
             "When a provider is not running:": "Когда поставщик не запущен:",
             "Panel meters": "Индикаторы панели",
-            "Panel layout": "Разметка панели"
+            "Panel layout": "Разметка панели",
+            "until quota reset": "до сброса квоты"
         },
         "pl_PL": {
             "weekly usage": "tygodniowe użycie",
@@ -1666,7 +1674,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Dotyczy wszystkich dostawców (Claude Code i OpenCode).",
             "When a provider is not running:": "Gdy dostawca nie jest uruchomiony:",
             "Panel meters": "Wskaźniki panelu",
-            "Panel layout": "Układ panelu"
+            "Panel layout": "Układ panelu",
+            "until quota reset": "do zresetowania limitu"
         },
         "nl_NL": {
             "weekly usage": "wekelijks gebruik",
@@ -1848,7 +1857,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Geldt voor alle aanbieders (Claude Code en OpenCode).",
             "When a provider is not running:": "Wanneer een aanbieder niet draait:",
             "Panel meters": "Paneelindicatoren",
-            "Panel layout": "Paneelindeling"
+            "Panel layout": "Paneelindeling",
+            "until quota reset": "tot het quotum wordt gereset"
         },
         "tr_TR": {
             "weekly usage": "haftalık kullanım",
@@ -2030,7 +2040,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "Tüm sağlayıcılar için geçerlidir (Claude Code ve OpenCode).",
             "When a provider is not running:": "Bir sağlayıcı çalışmıyorken:",
             "Panel meters": "Panel ölçerleri",
-            "Panel layout": "Panel düzeni"
+            "Panel layout": "Panel düzeni",
+            "until quota reset": "kota sıfırlanana kadar"
         },
         "ja_JP": {
             "weekly usage": "週間使用量",
@@ -2212,7 +2223,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "すべてのプロバイダーに適用されます（Claude Code と OpenCode）。",
             "When a provider is not running:": "プロバイダーが実行されていないとき:",
             "Panel meters": "パネルのメーター",
-            "Panel layout": "パネルのレイアウト"
+            "Panel layout": "パネルのレイアウト",
+            "until quota reset": "クォータがリセットされるまで"
         },
         "ko_KR": {
             "weekly usage": "주간 사용량",
@@ -2394,7 +2406,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "모든 제공자에 적용됩니다(Claude Code 및 OpenCode).",
             "When a provider is not running:": "제공자가 실행 중이 아닐 때:",
             "Panel meters": "패널 미터",
-            "Panel layout": "패널 레이아웃"
+            "Panel layout": "패널 레이아웃",
+            "until quota reset": "할당량이 초기화될 때까지"
         },
         "zh_CN": {
             "weekly usage": "每周使用量",
@@ -2576,7 +2589,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "适用于所有提供商（Claude Code 和 OpenCode）。",
             "When a provider is not running:": "当提供商未运行时：",
             "Panel meters": "面板仪表",
-            "Panel layout": "面板布局"
+            "Panel layout": "面板布局",
+            "until quota reset": "直到配额重置"
         },
         "zh_TW": {
             "weekly usage": "每週使用量",
@@ -2758,7 +2772,8 @@ QtObject {
             "Applies to all providers (Claude Code and OpenCode).": "適用於所有提供者（Claude Code 和 OpenCode）。",
             "When a provider is not running:": "當提供者未執行時：",
             "Panel meters": "面板儀表",
-            "Panel layout": "面板版面"
+            "Panel layout": "面板版面",
+            "until quota reset": "直到配額重設"
         }
     })
 

@@ -165,7 +165,7 @@ What it shows:
 
 - **Panel**: a separator gap, the OpenCode icon (follows "Show icon", "Icon size" and the shared panel icon setting), then rolling, weekly and monthly meters in the same style as Claude's (ring, text, bar or segments; vertical layouts included). Their show checkboxes are in the OpenCode group on the Panel tab and also control the tooltip and popup rows.
 - **Popup**: an OpenCode Go card (card style) or section (classic style) with the icon, workspace name, Rolling (5h)/Weekly/Monthly rows and reset countdowns, a **Limited** note when a limit is limited, USD budget rows when present, and a **Usage page** button that opens the workspace's usage page. The card style uses the same compact `ModelRow` as the Claude Code card.
-- **Tooltip**: appends `OpenCode: 5h X% · Weekly Y% · Monthly Z%` (with reset countdowns); the heading is always "AI Usage".
+- **Tooltip**: its own section below a horizontal separator (when Claude is also shown): the OpenCode icon and "OpenCode" header (theme text colour, bold, one point above the tooltip's default text), then 5h, Weekly and Monthly each on its own line as `label: X%` with the bar-matching percentage colour and reset countdown like `(1h 27m until quota reset)`. The heading is always "AI Usage".
 
 OpenCode shares the General tab's refresh interval and notifications: notifications use the same thresholds as Claude's (`[50,80,95]` for rolling and budgets, `[95]` for weekly/monthly), fire only while OpenCode usage is shown, and are controlled by the shared "Notifications" checkbox. Rolling (5h), Weekly and Monthly visibility are controlled by the OpenCode group of checkboxes on the **Panel** tab, which affect the panel, tooltip and popup rows.
 
@@ -264,6 +264,7 @@ claude-usage-widget/
 │   │   ├── usageparse.js      # Parses the usage report and the runner output
 │   │   ├── CompactView.qml    # Panel representation (text/bar/ring/segments)
 │   │   ├── FullView.qml       # Card popup with drag & drop
+│   │   ├── Tooltip.qml        # Panel hover tooltip (provider sections, one metric per line)
 │   │   ├── UsageRing.qml      # Anti-aliased progress ring component
 │   │   ├── SegmentMeter.qml   # Five-segment gauge (segments panel style)
 │   │   ├── CacheStore.qml     # Usage cache in LocalStorage (SQLite)

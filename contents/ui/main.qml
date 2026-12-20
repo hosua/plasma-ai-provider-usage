@@ -2933,6 +2933,18 @@ PlasmoidItem {
 
     Plasmoid.icon: "claude-usage-widget"
     toolTipMainText: i18n.tr("AI Usage")
+    toolTipItem: Loader {
+        id: tooltipLoader
+
+        Layout.minimumWidth: item ? item.implicitWidth : 0
+        Layout.maximumWidth: item ? item.implicitWidth : 0
+        Layout.minimumHeight: item ? item.implicitHeight : 0
+        Layout.maximumHeight: item ? item.implicitHeight : 0
+
+        source: Qt.resolvedUrl("Tooltip.qml")
+    }
+    // Plain-text fallback; Plasma also uses it for Accessible.description.
+    // The visual tooltip is Tooltip.qml (toolTipItem above).
     toolTipSubText: {
         if (root.noProviderUsage)
             return i18n.tr("No provider with usage found. Sign in to Claude Code or OpenCode.")
