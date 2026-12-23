@@ -48,6 +48,7 @@ check "which cli" [ "$OUT" = "CLI $FAKE" ]
 reset_state
 OUT=$(runner poll)
 check "ok cli line" [ "$(line CLI)" = "CLI $FAKE" ]
+check "ok version line" [ "$(line VERSION)" = "VERSION 9.8.7" ]
 check "ok limits line" has '^LIMITS {.*"go":'
 check "ok limits json" has '"rolling":{"percent":4,"limited":false,"resetsAt":1797701695000}'
 check "ok status" [ "$(line STATUS)" = "STATUS 0" ]

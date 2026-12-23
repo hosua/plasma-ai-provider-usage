@@ -9,6 +9,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 import org.kde.iconthemes as KIconThemes
+import "usageparse.js" as UsageParse
 
 KCM.SimpleKCM {
     id: configPage
@@ -23,21 +24,14 @@ KCM.SimpleKCM {
     property var quickLinksModel: []
     property var cardOrderModel: []
 
-    readonly property var defaultCardOrder: [
-        {id: "account", enabled: true},
-        {id: "usage", enabled: true},
-        {id: "extra", enabled: true},
-        {id: "tokens", enabled: true},
-        {id: "trend", enabled: true},
-        {id: "installations", enabled: true},
-        {id: "links", enabled: true}
-    ]
+    readonly property var defaultCardOrder: UsageParse.defaultCardOrder()
 
     readonly property var cardNames: ({
         "account": "Account",
         "usage": "Session & Weekly",
         "extra": "Extra Usage",
         "tokens": "Today's Tokens",
+        "opencode": "OpenCode Go",
         "trend": "7-day trend",
         "installations": "Claude Code",
         "links": "Quick links"
@@ -48,11 +42,7 @@ KCM.SimpleKCM {
     }
 
     function loadCardOrder() {
-        try { cardOrderModel = JSON.parse(cfg_cardOrder || "[]") }
-        catch (e) { cardOrderModel = defaultCardOrder.slice() }
-        // The old per-model card was folded into the usage card.
-        cardOrderModel = cardOrderModel.filter(function(c) { return c && c.id !== "models" })
-        if (cardOrderModel.length === 0) cardOrderModel = defaultCardOrder.slice()
+        cardOrderModel = UsageParse.cardOrder(cfg_cardOrder)
     }
 
     onCfg_cardOrderChanged: loadCardOrder()

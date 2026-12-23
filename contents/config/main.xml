@@ -104,7 +104,7 @@
         </entry>
         <entry name="cardOrder" type="String">
             <label>Card visibility and order in popup as JSON array [{id, enabled}]</label>
-            <default>[{"id":"account","enabled":true},{"id":"usage","enabled":true},{"id":"extra","enabled":true},{"id":"tokens","enabled":true},{"id":"trend","enabled":true},{"id":"installations","enabled":true},{"id":"links","enabled":true}]</default>
+            <default>[{"id":"account","enabled":true},{"id":"usage","enabled":true},{"id":"extra","enabled":true},{"id":"tokens","enabled":true},{"id":"opencode","enabled":true},{"id":"trend","enabled":true},{"id":"installations","enabled":true},{"id":"links","enabled":true}]</default>
         </entry>
         <entry name="processVisibility" type="String">
             <label>Visibility mode when Claude is not running (always, hide_usage, or fully_hidden)</label>
@@ -120,6 +120,10 @@
         </entry>
         <entry name="usageCache" type="String">
             <label>Last usage data (internal cache, JSON)</label>
+            <default></default>
+        </entry>
+        <entry name="opencodeSamples" type="String">
+            <label>OpenCode weekly usage history without LocalStorage (internal cache, JSON)</label>
             <default></default>
         </entry>
         <entry name="usageCacheTime" type="String">

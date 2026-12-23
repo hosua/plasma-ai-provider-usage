@@ -206,6 +206,7 @@ QtObject {
             "Panel layout": "Panel layout",
             "until quota reset": "until quota reset",
             "Reload session": "Reload session",
+            "Workspace": "Workspace",
             "Signs in to Claude Code again to refresh the plan and session.": "Signs in to Claude Code again to refresh the plan and session."
         },
         "hu_HU": {
@@ -398,6 +399,7 @@ QtObject {
             "Panel layout": "Panel elrendezés",
             "until quota reset": "a kvóta visszaállításáig",
             "Reload session": "Munkamenet újratöltése",
+            "Workspace": "Munkaterület",
             "Signs in to Claude Code again to refresh the plan and session.": "Újra bejelentkezik a Claude Code-ba, hogy frissítse a csomagot és a munkamenetet."
         },
         "de_DE": {
@@ -583,6 +585,7 @@ QtObject {
             "Panel layout": "Panel-Layout",
             "until quota reset": "bis zum Zurücksetzen des Kontingents",
             "Reload session": "Sitzung neu laden",
+            "Workspace": "Arbeitsbereich",
             "Signs in to Claude Code again to refresh the plan and session.": "Meldet sich erneut bei Claude Code an, um Tarif und Sitzung zu aktualisieren."
         },
         "fr_FR": {
@@ -768,6 +771,7 @@ QtObject {
             "Panel layout": "Disposition du panneau",
             "until quota reset": "jusqu'à la réinitialisation du quota",
             "Reload session": "Recharger la session",
+            "Workspace": "Espace de travail",
             "Signs in to Claude Code again to refresh the plan and session.": "Se reconnecte à Claude Code pour actualiser le forfait et la session."
         },
         "es_ES": {
@@ -953,6 +957,7 @@ QtObject {
             "Panel layout": "Diseño del panel",
             "until quota reset": "hasta que se reinicie la cuota",
             "Reload session": "Recargar sesión",
+            "Workspace": "Espacio de trabajo",
             "Signs in to Claude Code again to refresh the plan and session.": "Inicia sesión de nuevo en Claude Code para actualizar el plan y la sesión."
         },
         "it_IT": {
@@ -1138,6 +1143,7 @@ QtObject {
             "Panel layout": "Layout pannello",
             "until quota reset": "fino al ripristino della quota",
             "Reload session": "Ricarica sessione",
+            "Workspace": "Area di lavoro",
             "Signs in to Claude Code again to refresh the plan and session.": "Accede di nuovo a Claude Code per aggiornare il piano e la sessione."
         },
         "pt_BR": {
@@ -1323,6 +1329,7 @@ QtObject {
             "Panel layout": "Layout do painel",
             "until quota reset": "até a redefinição da cota",
             "Reload session": "Recarregar sessão",
+            "Workspace": "Espaço de trabalho",
             "Signs in to Claude Code again to refresh the plan and session.": "Faz login novamente no Claude Code para atualizar o plano e a sessão."
         },
         "ru_RU": {
@@ -1508,6 +1515,7 @@ QtObject {
             "Panel layout": "Разметка панели",
             "until quota reset": "до сброса квоты",
             "Reload session": "Перезагрузить сессию",
+            "Workspace": "Рабочее пространство",
             "Signs in to Claude Code again to refresh the plan and session.": "Повторный вход в Claude Code для обновления тарифа и сессии."
         },
         "pl_PL": {
@@ -1693,6 +1701,7 @@ QtObject {
             "Panel layout": "Układ panelu",
             "until quota reset": "do zresetowania limitu",
             "Reload session": "Odśwież sesję",
+            "Workspace": "Obszar roboczy",
             "Signs in to Claude Code again to refresh the plan and session.": "Ponownie loguje się do Claude Code, aby odświeżyć plan i sesję."
         },
         "nl_NL": {
@@ -1878,6 +1887,7 @@ QtObject {
             "Panel layout": "Paneelindeling",
             "until quota reset": "tot het quotum wordt gereset",
             "Reload session": "Sessie herladen",
+            "Workspace": "Werkruimte",
             "Signs in to Claude Code again to refresh the plan and session.": "Meldt opnieuw aan bij Claude Code om het abonnement en de sessie te vernieuwen."
         },
         "tr_TR": {
@@ -2063,6 +2073,7 @@ QtObject {
             "Panel layout": "Panel düzeni",
             "until quota reset": "kota sıfırlanana kadar",
             "Reload session": "Oturumu yenile",
+            "Workspace": "Çalışma alanı",
             "Signs in to Claude Code again to refresh the plan and session.": "Planı ve oturumu yenilemek için Claude Code'a yeniden giriş yapar."
         },
         "ja_JP": {
@@ -2248,6 +2259,7 @@ QtObject {
             "Panel layout": "パネルのレイアウト",
             "until quota reset": "クォータがリセットされるまで",
             "Reload session": "セッションを再読み込み",
+            "Workspace": "ワークスペース",
             "Signs in to Claude Code again to refresh the plan and session.": "Claude Code に再ログインしてプランとセッションを更新します。"
         },
         "ko_KR": {
@@ -2433,6 +2445,7 @@ QtObject {
             "Panel layout": "패널 레이아웃",
             "until quota reset": "할당량이 초기화될 때까지",
             "Reload session": "세션 새로고침",
+            "Workspace": "워크스페이스",
             "Signs in to Claude Code again to refresh the plan and session.": "요금제와 세션을 새로고침하기 위해 Claude Code에 다시 로그인합니다."
         },
         "zh_CN": {
@@ -2618,6 +2631,7 @@ QtObject {
             "Panel layout": "面板布局",
             "until quota reset": "直到配额重置",
             "Reload session": "重新加载会话",
+            "Workspace": "工作区",
             "Signs in to Claude Code again to refresh the plan and session.": "重新登录 Claude Code 以刷新套餐和会话。"
         },
         "zh_TW": {
@@ -2803,6 +2817,7 @@ QtObject {
             "Panel layout": "面板版面",
             "until quota reset": "直到配額重設",
             "Reload session": "重新載入工作階段",
+            "Workspace": "工作區",
             "Signs in to Claude Code again to refresh the plan and session.": "重新登入 Claude Code 以重新整理方案與工作階段。"
         }
     })

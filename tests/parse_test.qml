@@ -206,6 +206,8 @@ Item {
         eq("oc ok state", ok.state, "ok")
         eq("oc ok cli", ok.cliPath, "/usr/bin/opencode")
         eq("oc ok workspace", ok.workspaceName, "Personal")
+        eq("oc ok workspace id", ok.workspaceId, "org_000")
+        eq("oc version", P.parseOpenCodeRun("CLI /x\nVERSION 2.6.7\nSTATUS 0").cliVersion, "2.6.7")
         eq("oc ok url", ok.usageUrl, "https://opencode.ai/console/org_000/activity/overview")
         eq("oc ok rolling", ok.rolling, { percent: 4, limited: false, resetsAt: 1797701695000 })
         eq("oc ok weekly", ok.weekly, { percent: 2, limited: false, resetsAt: 1797811200000 })
@@ -316,8 +318,20 @@ Item {
         eq("meta truncated", P.parseWidgetMetadataVersion('{"KPlugin":{"Version":"3.0.0"'), "")
     }
 
+    function testCardOrder() {
+        function ids(json) { return P.cardOrder(json).map(function(c) { return c.id }).join(",") }
+        var all = "account,usage,extra,tokens,opencode,trend,installations,links"
+        eq("cards default", ids(""), all)
+        eq("cards junk", ids("{"), all)
+        eq("cards not a list", ids("{}"), all)
+        eq("cards old order", ids('[{"id":"usage"},{"id":"models"},{"id":"tokens"},{"id":"trend"},{"id":"links"}]'),
+           "usage,tokens,opencode,trend,links")
+        eq("cards no lower card", ids('[{"id":"usage"}]'), "usage,opencode")
+        eq("cards kept", ids('[{"id":"opencode"},{"id":"usage"}]'), "opencode,usage")
+    }
+
     Component.onCompleted: {
-        var tests = [testHelpers, testLiveShape, testSessionAndScopes, testExtra, testEmptyAndNull, testStates, testOauthShape, testOpenCode, testOpenCodeStats, testAuthFingerprint, testWidgetMetadata]
+        var tests = [testHelpers, testLiveShape, testSessionAndScopes, testExtra, testEmptyAndNull, testStates, testOauthShape, testOpenCode, testOpenCodeStats, testAuthFingerprint, testWidgetMetadata, testCardOrder]
         for (var i = 0; i < tests.length; i++) {
             try {
                 tests[i]()

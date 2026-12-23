@@ -16,6 +16,7 @@
 # Output, one item per line (parsed by contents/ui/usageparse.js):
 #   NOCLI                       OpenCode not found; nothing else follows
 #   CLI <path>                  where OpenCode was found
+#   VERSION <x.y.z>             the CLI's version (poll modes, when it has one)
 #   LIMITS <json>               the whole response on one line
 #   SIGNEDOUT                   the response has data: null (not signed in)
 #   STATS <json>                opencode stats output on one line (stats mode)
@@ -139,6 +140,9 @@ if [ "$MODE" = "stats" ]; then
     RC=$?
 else
     echo "CLI $CLI"
+    VER=$(safe nice -n 10 timeout -k 2 10 "$CLI" --version </dev/null 2>/dev/null |
+        sed -n '1s/^[^0-9]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
+    [ -n "$VER" ] && echo "VERSION $VER"
     RAW=$(safe nice -n 10 timeout -k 5 "$TIMEOUT" "$CLI" api experimental.usage.limits </dev/null 2>"$ERR")
     RC=$?
 fi

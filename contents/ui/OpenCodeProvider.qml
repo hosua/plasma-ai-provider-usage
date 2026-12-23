@@ -60,6 +60,11 @@ Item {
     // kept (configured stays true); errorMsg and isStale say a poll failed.
     property string runState: "idle"
     property string cliPath: ""
+    property string cliVersion: ""
+    property string workspaceId: ""
+    // Weekly usage history for the 7-day trend: [{t, weekly}], per workspace
+    property var usageSamples: []
+    property string samplesKey: ""
     property string workspaceName: ""
     property string usageUrl: ""
     property var rolling: null
@@ -310,9 +315,11 @@ Item {
         var wasNocli = provider.runState === "nocli"
         if (r.state !== "nocli" || !wasNocli) provider.nocliBackoffPolls = 0
         if (r.cliPath) provider.cliPath = r.cliPath
+        if (r.cliVersion) provider.cliVersion = r.cliVersion
 
         if (r.state === "ok") {
             provider.runState = "ok"
+            provider.workspaceId = r.workspaceId || ""
             provider.workspaceName = r.workspaceName || ""
             provider.usageUrl = r.usageUrl || ""
             provider.rolling = r.rolling
@@ -323,6 +330,7 @@ Item {
             provider.isStale = false
             provider.lastUpdated = Date.now()
             provider.nowTick = provider.lastUpdated
+            provider.addSample()
             Qt.callLater(provider.checkAlerts)
             return
         }
@@ -338,10 +346,48 @@ Item {
         provider.isStale = false
         provider.lastUpdated = 0
         provider.alertedThresholds = ({})
-        if (r.state === "nocli") provider.cliPath = ""
+        if (r.state === "nocli") {
+            provider.cliPath = ""
+            provider.cliVersion = ""
+        }
+        provider.workspaceId = ""
+        provider.samplesKey = ""
+        provider.usageSamples = []
         provider.workspaceName = r.workspaceName || ""
         provider.usageUrl = r.usageUrl || ""
         provider.clearMeters()
+    }
+
+    // The history is kept like Claude's: a sample every 15 minutes, 7 days of
+    // them, in LocalStorage (else a hidden config entry), one per workspace.
+    function readSamples(key) {
+        var json = root.cacheStore ? root.cacheStore.read(key)
+            : (Plasmoid.configuration.opencodeSamples || "")
+        if (!json) return []
+        try {
+            var saved = JSON.parse(json)
+            return saved.key === key && Array.isArray(saved.samples) ? saved.samples : []
+        } catch (e) {
+            console.log("OpenCode Usage: trend history parse error:", e)
+            return []
+        }
+    }
+
+    function addSample() {
+        if (!provider.weekly) return
+        var key = "opencode-samples-" + provider.workspaceId
+        if (key !== provider.samplesKey) {
+            provider.usageSamples = provider.readSamples(key)
+            provider.samplesKey = key
+        }
+        var now = Date.now()
+        var list = provider.usageSamples.filter(function(s) { return now - s.t < 604800000 })
+        if (list.length > 0 && now - list[list.length - 1].t < 900000) return
+        list.push({ t: now, weekly: provider.weekly.percent })
+        provider.usageSamples = list
+        var json = JSON.stringify({ key: key, samples: list })
+        if (!root.cacheStore || !root.cacheStore.write(key, json))
+            Plasmoid.configuration.opencodeSamples = json
     }
 
     function fieldAlert(field, label, percent, timePct, thresholds) {

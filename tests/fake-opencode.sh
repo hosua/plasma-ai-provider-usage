@@ -17,6 +17,12 @@ if [ "$(pwd -P)" != "$(cd "$RUNTIME" 2>/dev/null && pwd -P)" ]; then
     exit 97
 fi
 
+# The version lookup is not logged: the tests count usage and stats calls
+if [ "$#" -eq 1 ] && [ "$1" = "--version" ]; then
+    echo "opencode v9.8.7"
+    exit 0
+fi
+
 KIND=
 if [ "$#" -eq 2 ] && [ "$1" = "api" ] && [ "$2" = "experimental.usage.limits" ]; then
     KIND=api

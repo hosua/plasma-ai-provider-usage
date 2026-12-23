@@ -10,6 +10,7 @@ import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
+import "usageparse.js" as UsageParse
 
 Item {
     id: full
@@ -76,23 +77,7 @@ Item {
     property var cardOrder: []
 
     function parseCardOrder() {
-        try {
-            cardOrder = JSON.parse(Plasmoid.configuration.cardOrder || "[]")
-        } catch (e) {
-            cardOrder = []
-        }
-        cardOrder = cardOrder.filter(function(c) { return c && c.id !== "models" })
-        if (cardOrder.length === 0) {
-            cardOrder = [
-                {id: "account", enabled: true},
-                {id: "usage", enabled: true},
-                {id: "extra", enabled: true},
-                {id: "tokens", enabled: true},
-                {id: "trend", enabled: true},
-                {id: "installations", enabled: true},
-                {id: "links", enabled: true}
-            ]
-        }
+        cardOrder = UsageParse.cardOrder(Plasmoid.configuration.cardOrder)
     }
 
     Component.onCompleted: parseCardOrder()
@@ -108,8 +93,9 @@ Item {
             case "models": return false
             case "extra": return root.extraVisible
             case "tokens": return root.hasTokenStats
-            case "trend": return root.usageSamples.length >= 2
-            case "installations": return root.installations.length > 0
+            case "opencode": return root.opencodeHasUsage
+            case "trend": return root.hasTrend
+            case "installations": return root.installationGroups.length > 0
             case "links": return root.parsedQuickLinks.length > 0
             default: return true
         }
@@ -120,6 +106,7 @@ Item {
         "usage": cardUsageComp,
         "extra": cardExtraComp,
         "tokens": cardTokensComp,
+        "opencode": cardOpencodeComp,
         "trend": cardTrendComp,
         "installations": cardInstallationsComp,
         "links": cardLinksComp
@@ -208,6 +195,15 @@ Item {
                         text: i18n.tr("Claude Code")
                         font.bold: true
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
+                    }
+                    PlasmaComponents.Button {
+                        visible: root.claudeUsageUrl !== ""
+                        text: i18n.tr("Usage page")
+                        icon.name: "internet-web-browser"
+                        onClicked: Qt.openUrlExternally(root.claudeUsageUrl)
                     }
                 }
 
@@ -401,9 +397,153 @@ Item {
     }
 
     Component {
+        id: cardOpencodeComp
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            // Account and plan, from what the OpenCode CLI reports
+            Rectangle {
+                Layout.fillWidth: true
+                radius: Kirigami.Units.cornerRadius
+                color: full.cardColor
+                implicitHeight: opencodeAccountInner.implicitHeight + Kirigami.Units.mediumSpacing * 2
+
+                ColumnLayout {
+                    id: opencodeAccountInner
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.mediumSpacing
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PlasmaComponents.Label {
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1
+                        font.capitalization: Font.AllUppercase
+                        font.letterSpacing: 1.2; font.bold: true; opacity: 0.55
+                        text: i18n.tr("Account")
+                    }
+                    RowLayout {
+                        visible: root.opencode.workspaceName !== ""
+                        Layout.fillWidth: true
+                        PlasmaComponents.Label { text: i18n.tr("Workspace"); opacity: 0.65 }
+                        PlasmaComponents.Label {
+                            text: root.opencode.workspaceName
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            horizontalAlignment: Text.AlignRight
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PlasmaComponents.Label { text: i18n.tr("Plan"); opacity: 0.65 }
+                        PlasmaComponents.Label {
+                            text: "Go"
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                id: opencodeCard
+                Layout.fillWidth: true
+                radius: Kirigami.Units.cornerRadius
+                color: full.cardColor
+                implicitHeight: opencodeInner.implicitHeight + Kirigami.Units.mediumSpacing * 2
+
+                ColumnLayout {
+                    id: opencodeInner
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.mediumSpacing
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Kirigami.Icon {
+                            source: (Plasmoid.configuration.panelIcon || "claude") === "tile"
+                                ? Qt.resolvedUrl("../icons/opencode-tile.svg")
+                                : Qt.resolvedUrl("../icons/opencode.svg")
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                        }
+                        PlasmaComponents.Label {
+                            text: i18n.tr("OpenCode Go")
+                            font.bold: true
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            elide: Text.ElideRight
+                        }
+                        PlasmaComponents.Button {
+                            visible: root.opencode.usageUrl !== ""
+                            text: i18n.tr("Usage page")
+                            icon.name: "internet-web-browser"
+                            onClicked: Qt.openUrlExternally(root.opencode.usageUrl)
+                        }
+                    }
+
+                    Repeater {
+                        model: root.opencodeMeters
+
+                        delegate: ModelRow {
+                            required property var modelData
+                            label: modelData.label
+                            labelWidth: full.usageLabelWidth
+                            percent: root.shown(modelData.percent)
+                            barColor: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
+                            barHeight: full.barHeight
+                            note: root.opencodeMeterNote(modelData)
+                            opacity: root.opencode.isStale ? 0.6 : 1.0
+                        }
+                    }
+
+                    PlasmaComponents.Label {
+                        visible: root.opencode.budgets.length > 0
+                        text: i18n.tr("Budgets")
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1
+                        font.capitalization: Font.AllUppercase
+                        font.letterSpacing: 1.2
+                        font.bold: true
+                        opacity: 0.55
+                    }
+
+                    Repeater {
+                        model: root.opencode.budgets
+
+                        delegate: ModelRow {
+                            required property var modelData
+                            label: root.formatUsd(modelData.spentUsd) + " / " + root.formatUsd(modelData.limitUsd)
+                            labelWidth: full.usageLabelWidth
+                            percent: modelData.percent
+                            barColor: root.getUsageColor(modelData.percent)
+                            barHeight: full.barHeight
+                            note: root.opencodeMeterNote(modelData)
+                            opacity: root.opencode.isStale ? 0.6 : 1.0
+                        }
+                    }
+
+                    PlasmaComponents.Label {
+                        visible: root.opencode.isStale
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        wrapMode: Text.WordWrap
+                        text: "⚠ " + (root.opencode.errorMsg !== ""
+                            ? root.opencode.errorMsg
+                            : i18n.tr("Network error - showing cached data"))
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        color: Kirigami.Theme.neutralTextColor
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
         id: cardTrendComp
         Rectangle {
-            visible: root.usageSamples.length >= 2
+            visible: root.hasTrend
             Layout.fillWidth: true
             radius: Kirigami.Units.cornerRadius
             color: full.cardColor
@@ -425,14 +565,21 @@ Item {
                         font.letterSpacing: 1.2; font.bold: true; opacity: 0.55
                         text: i18n.tr("7-day trend")
                     }
+                    Repeater {
+                        model: root.trendSeries
+                        PlasmaComponents.Label {
+                            required property var modelData
+                            text: "● " + modelData.name
+                            color: modelData.color
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        }
+                    }
                     PlasmaComponents.Label { text: i18n.tr("weekly usage"); font.pixelSize: Kirigami.Theme.smallFont.pixelSize; opacity: 0.55 }
                 }
 
                 TrendChart {
                     Layout.fillWidth: true; Layout.preferredHeight: Kirigami.Units.gridUnit * 2.2
-                    samples: root.usageSamples; lineColor: full.accent
-                    resetTime: root.useTimeAware ? root.weeklyResetTime : null
-                    paceColor: Qt.alpha(Kirigami.Theme.textColor, 0.5)
+                    series: root.trendSeries
                 }
             }
         }
@@ -441,7 +588,7 @@ Item {
     Component {
         id: cardInstallationsComp
         Rectangle {
-            visible: root.installations.length > 0
+            visible: root.installationGroups.length > 0
             Layout.fillWidth: true
             radius: Kirigami.Units.cornerRadius
             color: full.cardColor
@@ -453,25 +600,35 @@ Item {
                 anchors.margins: Kirigami.Units.mediumSpacing
                 spacing: Kirigami.Units.smallSpacing
 
-                PlasmaComponents.Label {
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1; font.capitalization: Font.AllUppercase
-                    font.letterSpacing: 1.2; font.bold: true; opacity: 0.55
-                    text: i18n.tr("Claude Code")
-                }
                 Repeater {
-                    model: root.installations
-                    delegate: RowLayout {
+                    model: root.installationGroups
+                    delegate: ColumnLayout {
+                        id: installGroup
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
+
                         PlasmaComponents.Label {
-                            text: modelData.name
-                            opacity: 0.65
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            elide: Text.ElideRight
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1; font.capitalization: Font.AllUppercase
+                            font.letterSpacing: 1.2; font.bold: true; opacity: 0.55
+                            text: i18n.tr(installGroup.modelData.title)
                         }
-                        PlasmaComponents.Label { text: modelData.version }
+                        Repeater {
+                            model: installGroup.modelData.rows
+                            delegate: RowLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+                                PlasmaComponents.Label {
+                                    text: modelData.name
+                                    opacity: 0.65
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    elide: Text.ElideRight
+                                }
+                                PlasmaComponents.Label { text: modelData.version }
+                            }
+                        }
                     }
                 }
             }
@@ -808,9 +965,9 @@ Item {
                         id: cardWrapper
                         required property var modelData
                         required property int index
-                        // Tokens can contain OpenCode rows when Claude is hidden.
-                        readonly property bool cardAllowed: modelData.id === "tokens"
-                            ? root.hasTokenStats : root.claudeShown
+                        // These can hold OpenCode data when Claude is hidden.
+                        readonly property bool cardAllowed: ["tokens", "opencode", "trend", "installations"]
+                            .indexOf(modelData.id) >= 0 || root.claudeShown
 
                         Layout.fillWidth: true
                         implicitHeight: cardContent.item ? cardContent.item.implicitHeight : 0
@@ -822,113 +979,6 @@ Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             sourceComponent: full.cardComponents[cardWrapper.modelData.id] || null
-                        }
-                    }
-                }
-
-                // ===== OpenCode Go card =====
-                Rectangle {
-                    id: opencodeCard
-                    visible: root.opencodeHasUsage
-                    Layout.fillWidth: true
-                    radius: Kirigami.Units.cornerRadius
-                    color: full.cardColor
-                    implicitHeight: visible ? opencodeInner.implicitHeight + Kirigami.Units.mediumSpacing * 2 : 0
-
-                    ColumnLayout {
-                        id: opencodeInner
-                        anchors.fill: parent
-                        anchors.margins: Kirigami.Units.mediumSpacing
-                        spacing: Kirigami.Units.smallSpacing
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
-
-                            Kirigami.Icon {
-                                source: (Plasmoid.configuration.panelIcon || "claude") === "tile"
-                                    ? Qt.resolvedUrl("../icons/opencode-tile.svg")
-                                    : Qt.resolvedUrl("../icons/opencode.svg")
-                                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                            }
-                            PlasmaComponents.Label {
-                                text: i18n.tr("OpenCode Go")
-                                font.bold: true
-                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                            }
-                            PlasmaComponents.Label {
-                                visible: root.opencode.workspaceName !== ""
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                text: root.opencode.workspaceName
-                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                                opacity: 0.65
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        Repeater {
-                            model: root.opencodeMeters
-
-                            delegate: ModelRow {
-                                required property var modelData
-                                label: modelData.label
-                                labelWidth: full.usageLabelWidth
-                                percent: root.shown(modelData.percent)
-                                barColor: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
-                                barHeight: full.barHeight
-                                note: root.opencodeMeterNote(modelData)
-                                opacity: root.opencode.isStale ? 0.6 : 1.0
-                            }
-                        }
-
-                        PlasmaComponents.Label {
-                            visible: root.opencode.budgets.length > 0
-                            text: i18n.tr("Budgets")
-                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize - 1
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: 1.2
-                            font.bold: true
-                            opacity: 0.55
-                        }
-
-                        Repeater {
-                            model: root.opencode.budgets
-
-                            delegate: ModelRow {
-                                required property var modelData
-                                label: root.formatUsd(modelData.spentUsd) + " / " + root.formatUsd(modelData.limitUsd)
-                                labelWidth: full.usageLabelWidth
-                                percent: modelData.percent
-                                barColor: root.getUsageColor(modelData.percent)
-                                barHeight: full.barHeight
-                                note: root.opencodeMeterNote(modelData)
-                                opacity: root.opencode.isStale ? 0.6 : 1.0
-                            }
-                        }
-
-                        PlasmaComponents.Label {
-                            visible: root.opencode.isStale
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            wrapMode: Text.WordWrap
-                            text: "⚠ " + (root.opencode.errorMsg !== ""
-                                ? root.opencode.errorMsg
-                                : i18n.tr("Network error - showing cached data"))
-                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                            color: Kirigami.Theme.neutralTextColor
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Item { Layout.fillWidth: true }
-                            PlasmaComponents.Button {
-                                visible: root.opencode.usageUrl !== ""
-                                text: i18n.tr("Usage page")
-                                icon.name: "internet-web-browser"
-                                onClicked: Qt.openUrlExternally(root.opencode.usageUrl)
-                            }
                         }
                     }
                 }

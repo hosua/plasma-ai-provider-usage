@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Popup layout**: the OpenCode Go card is now a card in the popup order, above the 7-day trend and the CLI versions, which are at the bottom. It can be moved or hidden on the Popup tab; a saved order without it gets it in that place. Its **Usage page** button moved into the card header.
+
 ### Added
 
+- **Claude usage page button** in the Claude Code card header (not shown with a custom base URL).
+- **OpenCode account block** above the OpenCode Go card: workspace name and plan. The OpenCode CLI reports no e-mail.
+- **OpenCode in the 7-day trend**: a second line for OpenCode Go weekly usage, with a legend. Its history starts when this version first runs.
+- **OpenCode CLI version** next to Claude Code's in the versions card.
 - **Reload session**: both popups add an icon-only **Reload session** button (with a tooltip and accessible text) next to **Refresh** while Claude Code is signed in through claude.ai and no custom base URL is set. A click clears the baseline and starts polling `claude auth status --json` through the runner's constant auth command; the first valid auth check sets the baseline and opens `claude auth login` in a terminal via `Qt.callLater` without logging out first (closing the terminal early cancels safely), or the terminal opens after 5 s if no check arrives, once per click. The button is disabled for 10 s after launching to prevent double launches. The watch runs for up to 5 minutes; on every sign-in fingerprint change (for example `loginExpiresAt` or the account/plan), it updates the baseline, marks signed in and runs a forced report, then keeps watching so automatic token refreshes are picked up too. `refresh()` does not stop the watch, a change during an in-flight run is retried on the next poll, and all timers are stopped with the watch. New strings in all 15 languages.
 - **Empty plan handling**: an empty `planTier` no longer clears a known plan for the same account; the plan is cleared only when a different account answers.
 - **OpenCode Go (optional second provider)**: `contents/ui/OpenCodeProvider.qml` polls `contents/scripts/opencode_usage.sh` (`opencode api experimental.usage.limits`) on the shared refresh interval (back-off only slows retries) and parses the rolling (5h), weekly and monthly Go limits, USD budgets, workspace name and usage page URL with `parseOpenCodeRun()`. The CLI is the one the user's `$SHELL` runs (plasmashell's `PATH` and the usual folders are fallbacks). It is shown only when it has usage (CLI found, signed in, state `ok` and at least one meter/budget); a `nogo` account counts as no usage.

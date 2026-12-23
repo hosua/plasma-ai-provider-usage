@@ -424,8 +424,8 @@ function interpretRun(run, nowMs) {
 // M = {"percent": 0..100, "limited": bool, "resetsAt": ms since epoch}.
 // Money.USD is a plain JSON number (USD); budgets are parsed defensively.
 // parseOpenCodeRun() returns:
-//   {state: "nocli"|"signedout"|"nogo"|"ok"|"error", cliPath, workspaceName,
-//    usageUrl, rolling, weekly, monthly, budgets: [{id, limitUsd, spentUsd,
+//   {state: "nocli"|"signedout"|"nogo"|"ok"|"error", cliPath, cliVersion,
+//    workspaceId, workspaceName, usageUrl, rolling, weekly, monthly, budgets: [{id, limitUsd, spentUsd,
 //    percent, resetsAt}], error}
 // with percents clamped to 0..100 and missing/garbage fields defaulted.
 // ---------------------------------------------------------------------------
@@ -471,7 +471,8 @@ function opencodeBudget(b) {
 }
 
 function parseOpenCodeRun(text) {
-    var out = { state: "error", cliPath: "", workspaceName: "", usageUrl: "",
+    var out = { state: "error", cliPath: "", cliVersion: "", workspaceId: "",
+                workspaceName: "", usageUrl: "",
                 rolling: null, weekly: null, monthly: null, budgets: [], error: "" }
     var lines = String(text === null || text === undefined ? "" : text).split("\n")
     var nocli = false, signedout = false, haveLimits = false, limitsText = ""
@@ -485,6 +486,8 @@ function parseOpenCodeRun(text) {
             nocli = true
         } else if (tag === "CLI") {
             out.cliPath = rest
+        } else if (tag === "VERSION") {
+            out.cliVersion = rest
         } else if (tag === "LIMITS") {
             haveLimits = true
             limitsText = rest
@@ -529,6 +532,7 @@ function parseOpenCodeRun(text) {
 
     var ws = data.workspace
     if (ws && typeof ws === "object" && !Array.isArray(ws)) {
+        if (ws.id !== null && ws.id !== undefined) out.workspaceId = String(ws.id)
         if (ws.name !== null && ws.name !== undefined) out.workspaceName = String(ws.name)
         var url = ws.usageURL !== undefined ? ws.usageURL : ws.usageUrl
         if (url !== null && url !== undefined) out.usageUrl = String(url)
@@ -619,6 +623,36 @@ function parseOpenCodeStats(text) {
         row.total += input + output + reasoning
     }
     return out
+}
+
+// ---------------------------------------------------------------------------
+// Popup cards: the saved order and visibility. An order saved before the
+// OpenCode card existed gets it above the trend, installations and links.
+// ---------------------------------------------------------------------------
+var CARD_IDS = ["account", "usage", "extra", "tokens", "opencode", "trend", "installations", "links"]
+
+function defaultCardOrder() {
+    return CARD_IDS.map(function(id) { return { id: id, enabled: true } })
+}
+
+function cardOrder(json) {
+    var list = []
+    try { list = JSON.parse(json || "[]") } catch (e) { list = [] }
+    if (!Array.isArray(list)) list = []
+    // The old per-model card was folded into the usage card.
+    list = list.filter(function(c) { return c && c.id !== "models" })
+    if (list.length === 0) return defaultCardOrder()
+    var ids = list.map(function(c) { return c.id })
+    if (ids.indexOf("opencode") < 0) {
+        var at = list.length
+        var below = ["trend", "installations", "links"]
+        for (var i = 0; i < below.length; i++) {
+            var found = ids.indexOf(below[i])
+            if (found >= 0 && found < at) at = found
+        }
+        list.splice(at, 0, { id: "opencode", enabled: true })
+    }
+    return list
 }
 
 // ---------------------------------------------------------------------------

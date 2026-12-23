@@ -282,6 +282,37 @@ PlasmoidItem {
         return list
     }
     readonly property bool hasTokenStats: root.tokenStatsAll.length > 0
+
+    readonly property string claudeUsageUrl: root.baseUrl ? "" : "https://claude.ai/settings/usage"
+
+    // 7-day trend: one line per provider with at least two samples
+    readonly property var trendSeries: {
+        var list = []
+        if (root.claudeMeterShown && root.usageSamples.length >= 2)
+            list.push({ name: "Claude", color: "#D97757", samples: root.usageSamples,
+                        resetTime: root.useTimeAware ? root.weeklyResetTime : null })
+        if (root.opencodeHasUsage && root.opencode.usageSamples.length >= 2)
+            list.push({ name: "OpenCode", color: "#4C9BE8", samples: root.opencode.usageSamples,
+                        resetTime: root.useTimeAware && root.opencode.weeklyResetsAt > 0
+                            ? new Date(root.opencode.weeklyResetsAt) : null })
+        // A lone pace line is neutral; with two, each takes its line's colour
+        var both = list.length > 1
+        return list.map(function(s) {
+            s.paceColor = Qt.alpha(both ? s.color : Kirigami.Theme.textColor, both ? 0.6 : 0.5)
+            return s
+        })
+    }
+    readonly property bool hasTrend: root.trendSeries.length > 0
+
+    // CLI versions card: one group per provider
+    readonly property var installationGroups: {
+        var groups = []
+        if (root.claudeShown && root.installations.length > 0)
+            groups.push({ title: "Claude Code", rows: root.installations })
+        if (root.opencodeHasUsage && root.opencode.cliVersion !== "")
+            groups.push({ title: "OpenCode", rows: [{ name: "CLI", version: root.opencode.cliVersion }] })
+        return groups
+    }
     property bool sessionActive: false  // is_active: the limit that binds right now
     property bool weeklyActive: false
     property string sessionSeverity: ""  // server-side level from the limits array, e.g. "normal"
@@ -1426,22 +1457,7 @@ PlasmoidItem {
         property var classicCardOrder: []
 
         function parseClassicCardOrder() {
-            try {
-                classicCardOrder = JSON.parse(Plasmoid.configuration.cardOrder || "[]")
-            } catch (e) {
-                classicCardOrder = []
-            }
-            classicCardOrder = classicCardOrder.filter(function(c) { return c && c.id !== "models" })
-            if (classicCardOrder.length === 0) {
-                classicCardOrder = [
-                    {id: "usage", enabled: true},
-                    {id: "extra", enabled: true},
-                    {id: "tokens", enabled: true},
-                    {id: "trend", enabled: true},
-                    {id: "installations", enabled: true},
-                    {id: "links", enabled: true}
-                ]
-            }
+            classicCardOrder = UsageParse.cardOrder(Plasmoid.configuration.cardOrder)
         }
 
         Component.onCompleted: parseClassicCardOrder()
@@ -1454,6 +1470,7 @@ PlasmoidItem {
             "usage": classicUsageComp,
             "extra": classicExtraComp,
             "tokens": classicTokensComp,
+            "opencode": classicOpencodeComp,
             "trend": classicTrendComp,
             "installations": classicInstallationsComp,
             "links": classicLinksComp
@@ -1463,8 +1480,9 @@ PlasmoidItem {
             if (id === "usage") return root.claudeMeterShown
             if (id === "extra") return root.extraVisible
             if (id === "tokens") return root.hasTokenStats
-            if (id === "trend") return root.usageSamples.length >= 2
-            if (id === "installations") return root.installations.length > 0
+            if (id === "opencode") return root.opencodeHasUsage
+            if (id === "trend") return root.hasTrend
+            if (id === "installations") return root.installationGroups.length > 0
             if (id === "links") return root.parsedQuickLinks.length > 0
             return true
         }
@@ -1530,6 +1548,24 @@ PlasmoidItem {
             id: classicUsageComp
             ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    PlasmaComponents.Label {
+                        text: i18n.tr("Claude Code")
+                        font.bold: true
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
+                    }
+                    PlasmaComponents.Button {
+                        visible: root.claudeUsageUrl !== ""
+                        text: i18n.tr("Usage page")
+                        icon.name: "internet-web-browser"
+                        onClicked: Qt.openUrlExternally(root.claudeUsageUrl)
+                    }
+                }
 
                 ColumnLayout {
                     visible: Plasmoid.configuration.showSession !== false
@@ -1878,23 +1914,238 @@ PlasmoidItem {
         }
 
         Component {
+            id: classicOpencodeComp
+            ColumnLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                // Account and plan, from what the OpenCode CLI reports
+                PlasmaComponents.Label {
+                    text: i18n.tr("Account")
+                    font.bold: true
+                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                }
+                RowLayout {
+                    visible: root.opencode.workspaceName !== ""
+                    Layout.fillWidth: true
+                    PlasmaComponents.Label { text: i18n.tr("Workspace"); opacity: 0.65 }
+                    PlasmaComponents.Label {
+                        text: root.opencode.workspaceName
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        horizontalAlignment: Text.AlignRight
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    PlasmaComponents.Label { text: i18n.tr("Plan"); opacity: 0.65 }
+                    PlasmaComponents.Label {
+                        text: "Go"
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Icon {
+                        source: (Plasmoid.configuration.panelIcon || "claude") === "tile"
+                            ? Qt.resolvedUrl("../icons/opencode-tile.svg")
+                            : Qt.resolvedUrl("../icons/opencode.svg")
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                    }
+                    PlasmaComponents.Label {
+                        text: i18n.tr("OpenCode Go")
+                        font.bold: true
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
+                    }
+                    PlasmaComponents.Button {
+                        visible: root.opencode.usageUrl !== ""
+                        text: i18n.tr("Usage page")
+                        icon.name: "internet-web-browser"
+                        onClicked: Qt.openUrlExternally(root.opencode.usageUrl)
+                    }
+                }
+
+                Repeater {
+                    model: root.opencodeMeters
+
+                    delegate: ColumnLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            PlasmaComponents.Label {
+                                text: modelData.label + (modelData.limited ? " ●" : "")
+                                font.bold: true
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                elide: Text.ElideRight
+                            }
+                            PlasmaComponents.Label {
+                                text: Math.round(root.shown(modelData.percent)) + "%"
+                                color: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
+                                font.bold: true
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: root.classicBarHeight
+                            radius: root.classicBarHeight / 2
+                            color: Kirigami.Theme.backgroundColor
+                            border.color: Kirigami.Theme.disabledTextColor
+                            border.width: 1
+
+                            Rectangle {
+                                width: parent.width * Math.min(root.shown(modelData.percent) / 100, 1)
+                                height: parent.height
+                                radius: root.classicBarHeight / 2
+                                color: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
+                            }
+                            Rectangle {
+                                visible: root.useTimeAware && modelData.timePct >= 0
+                                x: parent.width * Math.min(root.shownTime(modelData.timePct) / 100, 1) - width / 2
+                                y: -Math.round(2 * root.metricsScale)
+                                width: Math.max(2, Math.round(2 * root.metricsScale))
+                                height: parent.height + Math.round(4 * root.metricsScale)
+                                color: Kirigami.Theme.textColor
+                                opacity: 0.6
+                            }
+                        }
+
+                        PlasmaComponents.Label {
+                            visible: text !== ""
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            wrapMode: Text.WordWrap
+                            text: {
+                                var parts = []
+                                if (modelData.limited) parts.push(i18n.tr("Limited"))
+                                if (modelData.resetsAt > 0) {
+                                    var remaining = root.formatTimeRemaining(new Date(modelData.resetsAt))
+                                    if (remaining !== "") parts.push(i18n.tr("Resets:") + " " + remaining)
+                                }
+                                return parts.join(" · ")
+                            }
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+                    }
+                }
+
+                PlasmaComponents.Label {
+                    visible: root.opencode.budgets.length > 0
+                    text: i18n.tr("Budgets")
+                    font.bold: true
+                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                }
+
+                Repeater {
+                    model: root.opencode.budgets
+
+                    delegate: ColumnLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            PlasmaComponents.Label {
+                                text: root.formatUsd(modelData.spentUsd) + " / " + root.formatUsd(modelData.limitUsd)
+                                font.bold: true
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                elide: Text.ElideRight
+                            }
+                            PlasmaComponents.Label {
+                                text: Math.round(modelData.percent) + "%"
+                                color: root.getUsageColor(modelData.percent)
+                                font.bold: true
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: root.classicBarHeight
+                            radius: root.classicBarHeight / 2
+                            color: Kirigami.Theme.backgroundColor
+                            border.color: Kirigami.Theme.disabledTextColor
+                            border.width: 1
+
+                            Rectangle {
+                                width: parent.width * Math.min(modelData.percent / 100, 1)
+                                height: parent.height
+                                radius: root.classicBarHeight / 2
+                                color: root.getUsageColor(modelData.percent)
+                            }
+                        }
+
+                        PlasmaComponents.Label {
+                            visible: text !== ""
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            wrapMode: Text.WordWrap
+                            text: root.opencodeMeterNote(modelData)
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+                    }
+                }
+
+                PlasmaComponents.Label {
+                    visible: root.opencode.isStale
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    wrapMode: Text.WordWrap
+                    text: "⚠ " + (root.opencode.errorMsg !== ""
+                        ? root.opencode.errorMsg
+                        : i18n.tr("Network error - showing cached data"))
+                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    color: Kirigami.Theme.neutralTextColor
+                }
+            }
+        }
+
+        Component {
             id: classicTrendComp
             ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
 
-                PlasmaComponents.Label {
-                    text: i18n.tr("7-day trend")
-                    font.bold: true
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    PlasmaComponents.Label {
+                        text: i18n.tr("7-day trend")
+                        font.bold: true
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
+                    }
+                    Repeater {
+                        model: root.trendSeries
+                        PlasmaComponents.Label {
+                            required property var modelData
+                            text: "● " + modelData.name
+                            color: modelData.color
+                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        }
+                    }
                 }
 
                 TrendChart {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 60
-                    samples: root.usageSamples
-                    lineColor: "#D97757"
-                    resetTime: root.useTimeAware ? root.weeklyResetTime : null
-                    paceColor: Qt.alpha(Kirigami.Theme.textColor, 0.5)
+                    series: root.trendSeries
                 }
             }
         }
@@ -1904,26 +2155,36 @@ PlasmoidItem {
             ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
 
-                PlasmaComponents.Label {
-                    text: i18n.tr("Claude Code")
-                    font.bold: true
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                }
-
                 Repeater {
-                    model: root.installations
-                    RowLayout {
+                    model: root.installationGroups
+                    ColumnLayout {
+                        id: classicGroup
                         required property var modelData
                         Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
                         PlasmaComponents.Label {
-                            text: modelData.name
+                            text: i18n.tr(classicGroup.modelData.title)
+                            font.bold: true
                             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                         }
-                        Item { Layout.fillWidth: true }
-                        PlasmaComponents.Label {
-                            text: modelData.version
-                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                            color: Kirigami.Theme.disabledTextColor
+
+                        Repeater {
+                            model: classicGroup.modelData.rows
+                            RowLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                PlasmaComponents.Label {
+                                    text: modelData.name
+                                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                }
+                                Item { Layout.fillWidth: true }
+                                PlasmaComponents.Label {
+                                    text: modelData.version
+                                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                    color: Kirigami.Theme.disabledTextColor
+                                }
+                            }
                         }
                     }
                 }
@@ -2180,10 +2441,13 @@ PlasmoidItem {
                     // Dynamic classic sections via cardOrder
                     Repeater {
                         model: {
-                            void(root.extraVisible, root.tokenStatsAll, root.usageSamples, root.installations, root.parsedQuickLinks)
+                            void(root.extraVisible, root.tokenStatsAll, root.hasTrend, root.opencodeHasUsage,
+                                 root.installationGroups, root.parsedQuickLinks)
                             return fullRepItem.classicCardOrder.filter(function(c) {
                                 if (!c.enabled || fullRepItem.classicCardComponents[c.id] === undefined) return false
-                                if (c.id !== "tokens" && !root.claudeShown) return false
+                                // These can hold OpenCode data when Claude is hidden
+                                if (["tokens", "opencode", "trend", "installations"].indexOf(c.id) < 0
+                                        && !root.claudeShown) return false
                                 return fullRepItem.classicCardVisible(c.id)
                             })
                         }
@@ -2206,201 +2470,6 @@ PlasmoidItem {
                             Loader {
                                 Layout.fillWidth: true
                                 sourceComponent: fullRepItem.classicCardComponents[modelData.id] || null
-                            }
-                        }
-                    }
-
-                    // OpenCode Go section
-                    ColumnLayout {
-                        visible: root.opencodeHasUsage
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
-
-                        Rectangle {
-                            visible: root.claudeShown
-                            Layout.fillWidth: true
-                            Layout.topMargin: 2
-                            Layout.bottomMargin: 2
-                            height: 1
-                            color: Kirigami.Theme.disabledTextColor
-                            opacity: 0.3
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
-
-                            Kirigami.Icon {
-                                source: (Plasmoid.configuration.panelIcon || "claude") === "tile"
-                                    ? Qt.resolvedUrl("../icons/opencode-tile.svg")
-                                    : Qt.resolvedUrl("../icons/opencode.svg")
-                                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                            }
-                            PlasmaComponents.Label {
-                                text: i18n.tr("OpenCode Go")
-                                font.bold: true
-                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                            }
-                            PlasmaComponents.Label {
-                                visible: root.opencode.workspaceName !== ""
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                text: root.opencode.workspaceName
-                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                                color: Kirigami.Theme.disabledTextColor
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        Repeater {
-                            model: root.opencodeMeters
-
-                            delegate: ColumnLayout {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                spacing: Kirigami.Units.smallSpacing
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    PlasmaComponents.Label {
-                                        text: modelData.label + (modelData.limited ? " ●" : "")
-                                        font.bold: true
-                                        Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-                                        elide: Text.ElideRight
-                                    }
-                                    PlasmaComponents.Label {
-                                        text: Math.round(root.shown(modelData.percent)) + "%"
-                                        color: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
-                                        font.bold: true
-                                    }
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    height: root.classicBarHeight
-                                    radius: root.classicBarHeight / 2
-                                    color: Kirigami.Theme.backgroundColor
-                                    border.color: Kirigami.Theme.disabledTextColor
-                                    border.width: 1
-
-                                    Rectangle {
-                                        width: parent.width * Math.min(root.shown(modelData.percent) / 100, 1)
-                                        height: parent.height
-                                        radius: root.classicBarHeight / 2
-                                        color: root.getUsageColor(modelData.percent, root.useTimeAware ? modelData.timePct : undefined)
-                                    }
-                                    Rectangle {
-                                        visible: root.useTimeAware && modelData.timePct >= 0
-                                        x: parent.width * Math.min(root.shownTime(modelData.timePct) / 100, 1) - width / 2
-                                        y: -Math.round(2 * root.metricsScale)
-                                        width: Math.max(2, Math.round(2 * root.metricsScale))
-                                        height: parent.height + Math.round(4 * root.metricsScale)
-                                        color: Kirigami.Theme.textColor
-                                        opacity: 0.6
-                                    }
-                                }
-
-                                PlasmaComponents.Label {
-                                    visible: text !== ""
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    wrapMode: Text.WordWrap
-                                    text: {
-                                        var parts = []
-                                        if (modelData.limited) parts.push(i18n.tr("Limited"))
-                                        if (modelData.resetsAt > 0) {
-                                            var remaining = root.formatTimeRemaining(new Date(modelData.resetsAt))
-                                            if (remaining !== "") parts.push(i18n.tr("Resets:") + " " + remaining)
-                                        }
-                                        return parts.join(" · ")
-                                    }
-                                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                                    color: Kirigami.Theme.disabledTextColor
-                                }
-                            }
-                        }
-
-                        PlasmaComponents.Label {
-                            visible: root.opencode.budgets.length > 0
-                            text: i18n.tr("Budgets")
-                            font.bold: true
-                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        }
-
-                        Repeater {
-                            model: root.opencode.budgets
-
-                            delegate: ColumnLayout {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                spacing: Kirigami.Units.smallSpacing
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    PlasmaComponents.Label {
-                                        text: root.formatUsd(modelData.spentUsd) + " / " + root.formatUsd(modelData.limitUsd)
-                                        font.bold: true
-                                        Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-                                        elide: Text.ElideRight
-                                    }
-                                    PlasmaComponents.Label {
-                                        text: Math.round(modelData.percent) + "%"
-                                        color: root.getUsageColor(modelData.percent)
-                                        font.bold: true
-                                    }
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    height: root.classicBarHeight
-                                    radius: root.classicBarHeight / 2
-                                    color: Kirigami.Theme.backgroundColor
-                                    border.color: Kirigami.Theme.disabledTextColor
-                                    border.width: 1
-
-                                    Rectangle {
-                                        width: parent.width * Math.min(modelData.percent / 100, 1)
-                                        height: parent.height
-                                        radius: root.classicBarHeight / 2
-                                        color: root.getUsageColor(modelData.percent)
-                                    }
-                                }
-
-                                PlasmaComponents.Label {
-                                    visible: text !== ""
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    wrapMode: Text.WordWrap
-                                    text: root.opencodeMeterNote(modelData)
-                                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                                    color: Kirigami.Theme.disabledTextColor
-                                }
-                            }
-                        }
-
-                        PlasmaComponents.Label {
-                            visible: root.opencode.isStale
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            wrapMode: Text.WordWrap
-                            text: "⚠ " + (root.opencode.errorMsg !== ""
-                                ? root.opencode.errorMsg
-                                : i18n.tr("Network error - showing cached data"))
-                            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                            color: Kirigami.Theme.neutralTextColor
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Item { Layout.fillWidth: true }
-                            PlasmaComponents.Button {
-                                visible: root.opencode.usageUrl !== ""
-                                text: i18n.tr("Usage page")
-                                icon.name: "internet-web-browser"
-                                onClicked: Qt.openUrlExternally(root.opencode.usageUrl)
                             }
                         }
                     }
