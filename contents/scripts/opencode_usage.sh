@@ -7,7 +7,7 @@
 # Usage: opencode_usage.sh [poll|poll-quick|stats|which]
 #   poll        (default) look up the CLI, call the usage operation and print
 #               the line protocol below
-#   poll-quick  same as poll, but skips the login-shell lookup (a cheap
+#   poll-quick  same as poll, but skips the shell lookup (a cheap
 #               re-check after NOCLI)
 #   stats       run `opencode stats --json --days 0 --models` for today's
 #               per-model tokens and print STATS <json> on one line
@@ -36,7 +36,8 @@
 #
 # Test hooks: OPENCODE_USAGE_CLI (path of opencode),
 # OPENCODE_USAGE_TIMEOUT (seconds, default 30), OPENCODE_USAGE_HOME_LOOKUP=0
-# (skip ~/.opencode/bin, ~/.local/bin and login-shell lookup).
+# (skip ~/.opencode/bin and ~/.local/bin), OPENCODE_USAGE_SHELL_LOOKUP=0 (skip
+# the interactive shell lookup).
 
 MODE=${1:-poll}
 TIMEOUT=${OPENCODE_USAGE_TIMEOUT:-30}
@@ -57,25 +58,39 @@ safe() {
 }
 
 # --- OpenCode ---------------------------------------------------------------
-# plasmashell's PATH often lacks the install folders, so look in the usual
-# places and finally ask a login shell, like the terminal buttons do. The
-# widget's CLI check uses this same lookup (which mode).
+# plasmashell's PATH differs from the terminal's (it lacks nvm and the like,
+# and may hold another program called opencode), so the user's interactive
+# shell decides: whatever it would run for `opencode` wins. plasmashell's PATH
+# and the usual folders are only fallbacks. The widget's CLI check uses this
+# same lookup (which mode).
+shell_opencode() {
+    sh=${SHELL:-bash}
+    case "${sh##*/}" in bash | zsh | fish) ;; *) sh=bash ;; esac
+    # Shell startup files may print other things too: keep the last executable
+    safe timeout -k 2 10 "$sh" -ic 'command -v opencode' 2>/dev/null </dev/null | {
+        found=
+        while IFS= read -r c; do
+            case "$c" in /*) [ -x "$c" ] && found=$c ;; esac
+        done
+        [ -n "$found" ] && printf '%s\n' "$found"
+    }
+}
+
 find_opencode() {
     if [ -n "$OPENCODE_USAGE_CLI" ]; then
         [ -x "$OPENCODE_USAGE_CLI" ] && printf '%s\n' "$OPENCODE_USAGE_CLI"
         return
+    fi
+    # Cheap background re-checks skip the shell (it may take seconds).
+    if [ "$MODE" != "poll-quick" ] && [ "$OPENCODE_USAGE_SHELL_LOOKUP" != "0" ]; then
+        c=$(shell_opencode)
+        if [ -n "$c" ]; then printf '%s\n' "$c"; return; fi
     fi
     c=$(command -v opencode 2>/dev/null)
     case "$c" in /*) [ -x "$c" ] && { printf '%s\n' "$c"; return; } ;; esac
     [ "$OPENCODE_USAGE_HOME_LOOKUP" = "0" ] && return
     for c in "$HOME/.opencode/bin/opencode" "$HOME/.local/bin/opencode"; do
         if [ -x "$c" ]; then printf '%s\n' "$c"; return; fi
-    done
-    # Cheap background re-checks skip the login shell (it may take seconds).
-    [ "$MODE" = "poll-quick" ] && return
-    # A login profile may print other things too: keep the first executable
-    safe timeout -k 2 10 bash -lc 'command -v opencode' 2>/dev/null </dev/null | while IFS= read -r c; do
-        case "$c" in /*) if [ -x "$c" ]; then printf '%s\n' "$c"; break; fi ;; esac
     done
 }
 

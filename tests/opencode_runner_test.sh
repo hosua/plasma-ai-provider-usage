@@ -89,26 +89,34 @@ OUT=$(MODE=slow SLEEP=5 TMO=1 runner poll)
 check "timeout error" [ "$(line ERROR)" = "ERROR timeout after 1s" ]
 check "timeout status" [ "$(line STATUS)" = "STATUS 124" ]
 
-# 9. Lookup order: PATH first, then ~/.opencode/bin and ~/.local/bin
+# 9. Lookup order without the shell: PATH first, then ~/.opencode/bin and ~/.local/bin
 reset_state
 mkdir -p "$WORK/bin" "$WORK/emptybin" "$WORK/home/.opencode/bin" "$WORK/home/.local/bin"
 ln -sf "$FAKE" "$WORK/bin/opencode"
 OUT=$(env -i PATH="$WORK/bin:/usr/bin:/bin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" \
-    OPENCODE_USAGE_HOME_LOOKUP=0 /bin/sh "$SCRIPT" which)
+    OPENCODE_USAGE_HOME_LOOKUP=0 OPENCODE_USAGE_SHELL_LOOKUP=0 /bin/sh "$SCRIPT" which)
 check "which on PATH" [ "$OUT" = "CLI $WORK/bin/opencode" ]
 OUT=$(env -i PATH="$WORK/emptybin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" \
-    OPENCODE_USAGE_HOME_LOOKUP=0 /bin/sh "$SCRIPT" which)
+    OPENCODE_USAGE_HOME_LOOKUP=0 OPENCODE_USAGE_SHELL_LOOKUP=0 /bin/sh "$SCRIPT" which)
 check "which none with lookup off" [ "$OUT" = "NOCLI" ]
 ln -sf "$FAKE" "$WORK/home/.opencode/bin/opencode"
 OUT=$(env -i PATH="$WORK/emptybin" HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run" \
-    /bin/sh "$SCRIPT" which)
+    OPENCODE_USAGE_SHELL_LOOKUP=0 /bin/sh "$SCRIPT" which)
 check "which in ~/.opencode/bin" [ "$OUT" = "CLI $WORK/home/.opencode/bin/opencode" ]
 
-# 10. HOME lookup disabled, no PATH entry: NOCLI (the login shell lookup is
-# skipped by HOME_LOOKUP=0)
+# 10. HOME and shell lookups disabled, no PATH entry: NOCLI
 OUT=$(env -i PATH="$WORK/emptybin" HOME="$WORK/nohome" XDG_RUNTIME_DIR="$WORK/run" \
-    OPENCODE_USAGE_HOME_LOOKUP=0 /bin/sh "$SCRIPT" which)
+    OPENCODE_USAGE_HOME_LOOKUP=0 OPENCODE_USAGE_SHELL_LOOKUP=0 /bin/sh "$SCRIPT" which)
 check "which no home lookup" [ "$OUT" = "NOCLI" ]
+
+# 10b. The user's shell wins over PATH; startup-file noise is ignored
+mkdir -p "$WORK/shellbin"
+ln -sf "$FAKE" "$WORK/shellbin/opencode"
+printf '#!/bin/sh\necho hello from rc\necho "%s"\n' "$WORK/shellbin/opencode" >"$WORK/bash"
+chmod +x "$WORK/bash"
+OUT=$(env -i PATH="$WORK/bin:/usr/bin:/bin" SHELL="$WORK/bash" HOME="$WORK/home" \
+    XDG_RUNTIME_DIR="$WORK/run" sh "$SCRIPT" which)
+check "which prefers the user's shell" [ "$OUT" = "CLI $WORK/shellbin/opencode" ]
 
 # 11. Without XDG_RUNTIME_DIR the call runs from /tmp fallback (fake accepts
 # /tmp as its runtime folder)
