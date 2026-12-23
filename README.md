@@ -18,7 +18,7 @@ A KDE Plasma 6 widget that displays your AI provider usage statistics (Claude Co
 - **Desktop Notifications**: Alerts when usage crosses thresholds (50/80/95% session, 95% weekly, quota reset)
 - **Update Checker**: Orange dot on panel icon when a new Claude Code version is available
 - **Claude Service Status**: A status dot in the popup header (green when operational), plus a card in the popup and a red dot on the panel icon while Claude Code or the Claude API is degraded or down on [status.claude.com](https://status.claude.com) (can be turned off)
-- **Widget Update Notice**: Green badge in the popup when a newer version of the widget is on the KDE Store, opening "Get New Widgets"
+- **Widget Update Notice**: Green badge in the popup when a newer version is on this fork's [GitHub repository](https://github.com/hosua/plasma-ai-provider-usage), opening its page
 - **Process Visibility**: Per-provider visibility when its process is not running (`always`, hide usage and keep the icon, or fully hide)
 - **Configurable Refresh**: One shared interval (default 5 min) drives Claude Code, OpenCode and their token stats; **Refresh** refreshes all providers
 - **No usage, no clutter**: A provider that is not installed, signed out, has no subscription/plan or has no data shows nothing at all (no icon, percentages or error text). If no provider has usage, the panel shows the widget's generic icon and the popup shows a short neutral message
@@ -44,13 +44,15 @@ A KDE Plasma 6 widget that displays your AI provider usage statistics (Claude Co
 
 ## Installation
 
-### From KDE Store
+### From Source (this fork)
 
-1. Right-click on your panel
-2. Select "Add Widgets..."
-3. Click "Get New Widgets..." > "Download New Plasma Widgets..."
-4. Search for "AI Usage"
-5. Click Install
+```bash
+git clone https://github.com/hosua/plasma-ai-provider-usage.git
+cd plasma-ai-provider-usage
+./install.sh
+```
+
+`install.sh` installs the widget and restarts a running Plasma session (`--no-restart` skips the restart). The original project by izll is at [izll/plasma-claude-usage](https://github.com/izll/plasma-claude-usage); the KDE Store entry belongs to the original author and does not receive this fork's updates.
 
 ### Manual Installation
 
@@ -58,19 +60,12 @@ A KDE Plasma 6 widget that displays your AI provider usage statistics (Claude Co
 kpackagetool6 -t Plasma/Applet -i claude-usage-widget.plasmoid
 ```
 
-### From Source
-
-```bash
-git clone https://github.com/izll/plasma-claude-usage.git
-cd claude-usage-widget
-kpackagetool6 -t Plasma/Applet -i .
-```
-
 ## Usage
 
 1. Make sure you're signed in to Claude Code (`claude auth status` in a terminal; `claude auth login` to sign in)
 2. Add the widget to your panel
 3. Click the widget to see detailed usage statistics
+4. While signed in through claude.ai (no custom base URL), the popup footer's icon-only **Reload session** button (with a tooltip) checks auth status first, then opens `claude auth login` in a terminal to refresh the plan and session. It does not log you out first, so closing the terminal early cancels safely. The widget then watches `claude auth status` for up to 5 minutes and reloads the plan and usage whenever the sign-in changes, including automatic token refreshes. The button is briefly disabled after launching to avoid opening two terminals from a double click.
 
 ## Configuration
 
@@ -187,7 +182,7 @@ Anthropic's [legal and compliance page](https://code.claude.com/docs/en/legal-an
 - `/usage` sends no prompt and costs nothing; the widget checks that on every run (no turns, zero cost) and stops if that ever changes.
 - Nothing is written to your Claude Code history: no transcript (`--no-session-persistence`), no hooks, no MCP servers.
 - The kept report (limits and percentages, no tokens) lives in `$XDG_RUNTIME_DIR`, readable only by you, and is gone after a reboot. The widget's own cache holds the same numbers, your plan name and the trend samples.
-- Nothing is sent anywhere except by Claude Code itself to Anthropic, and the optional status, Claude Code version and KDE Store checks.
+- Nothing is sent anywhere except by Claude Code itself to Anthropic, and the optional status, Claude Code version and widget update checks (this fork's GitHub `metadata.json`).
 
 The widget does run `/usage` on a timer (every 5 minutes by default, 3 at least, 30 while Claude Code is not running). That is automated use of Claude Code; if in doubt, raise the interval.
 
@@ -209,6 +204,10 @@ The widget runs Claude Code to get the usage. [Install it](https://code.claude.c
 ### "Re-login required" error
 
 Claude Code's sign-in has run out or was refused (`claude auth status` shows an expiry in the past, or the run failed with an authentication error). Open Claude Code and run `/login`; the popup's **Open Claude** button opens it.
+
+### Plan or session shows an old plan
+
+`claude auth status --json` can report a stale plan tier until Claude Code signs in again. While signed in through claude.ai, click the **Reload session** button (person icon, with tooltip) in the popup footer: it checks auth status, runs `claude auth login` without logging out first, then re-reads the plan and usage whenever the sign-in changes during the 5-minute watch.
 
 ### "Claude Code is too old to report usage" error
 
@@ -298,7 +297,7 @@ GPL-3.0-or-later
 
 ## Author
 
-izll
+Original project by izll ([izll/plasma-claude-usage](https://github.com/izll/plasma-claude-usage)). This fork is maintained at [hosua/plasma-ai-provider-usage](https://github.com/hosua/plasma-ai-provider-usage).
 
 ## Changelog
 

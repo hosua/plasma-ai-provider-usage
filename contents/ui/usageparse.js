@@ -214,6 +214,25 @@ function planName(auth) {
     return ""
 }
 
+// A stable fingerprint of the current sign-in from `claude auth status --json`
+// (never from Claude Code's sign-in files). Signed out is "out", no auth
+// object is ""; a successful re-login (Reload session) changes loginExpiresAt
+// and/or the account or plan fields, so comparing fingerprints notices it
+// even while the widget stays signed in.
+function authFingerprint(auth) {
+    if (!auth || typeof auth !== "object") return ""
+    if (!auth.loggedIn) return "out"
+    var parts = []
+    var keys = ["authMethod", "email", "loginExpiresAt", "storedLoginOrganizationUuid",
+                "orgId", "organizationUuid", "planTier", "subscriptionType"]
+    for (var i = 0; i < keys.length; i++) {
+        var v = auth[keys[i]]
+        if (v === null || v === undefined || v === "") continue
+        parts.push(keys[i] + "=" + String(v))
+    }
+    return parts.length > 0 ? parts.join("|") : "in"
+}
+
 // Line protocol of usage_report.sh:
 //   NOCLI                       Claude Code not found (nothing else follows)
 //   AUTH <exit> <json>          `claude auth status --json`
@@ -600,4 +619,22 @@ function parseOpenCodeStats(text) {
         row.total += input + output + reasoning
     }
     return out
+}
+
+// ---------------------------------------------------------------------------
+// Widget update check: metadata.json from the fork's GitHub repository
+// (raw.githubusercontent.com). Returns the KPlugin.Version string, or "" when
+// the text is not valid JSON, is not a metadata object, or has no usable
+// version (a 404 page, a truncated download, ...). The caller then retries.
+// ---------------------------------------------------------------------------
+function parseWidgetMetadataVersion(text) {
+    if (text === null || text === undefined) return ""
+    var parsed = null
+    try { parsed = JSON.parse(String(text)) } catch (e) { return "" }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return ""
+    var plugin = parsed.KPlugin
+    if (!plugin || typeof plugin !== "object" || Array.isArray(plugin)) return ""
+    if (typeof plugin.Version !== "string") return ""
+    var version = plugin.Version.trim()
+    return /^\d+\.\d+\.\d+$/.test(version) ? version : ""
 }

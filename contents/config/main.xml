@@ -91,7 +91,7 @@
             <default>true</default>
         </entry>
         <entry name="checkWidgetUpdates" type="Bool">
-            <label>Check the KDE Store for a newer version of this widget</label>
+            <label>Check GitHub for a newer version of this widget</label>
             <default>true</default>
         </entry>
         <entry name="enableStatusCheck" type="Bool">

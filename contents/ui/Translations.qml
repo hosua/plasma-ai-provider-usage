@@ -204,7 +204,9 @@ QtObject {
             "When a provider is not running:": "When a provider is not running:",
             "Panel meters": "Panel meters",
             "Panel layout": "Panel layout",
-            "until quota reset": "until quota reset"
+            "until quota reset": "until quota reset",
+            "Reload session": "Reload session",
+            "Signs in to Claude Code again to refresh the plan and session.": "Signs in to Claude Code again to refresh the plan and session."
         },
         "hu_HU": {
             "weekly usage": "heti használat",
@@ -394,7 +396,9 @@ QtObject {
             "When a provider is not running:": "Amikor egy szolgáltató nem fut:",
             "Panel meters": "Panel mérők",
             "Panel layout": "Panel elrendezés",
-            "until quota reset": "a kvóta visszaállításáig"
+            "until quota reset": "a kvóta visszaállításáig",
+            "Reload session": "Munkamenet újratöltése",
+            "Signs in to Claude Code again to refresh the plan and session.": "Újra bejelentkezik a Claude Code-ba, hogy frissítse a csomagot és a munkamenetet."
         },
         "de_DE": {
             "weekly usage": "wöchentliche Nutzung",
@@ -577,7 +581,9 @@ QtObject {
             "When a provider is not running:": "Wenn ein Anbieter nicht läuft:",
             "Panel meters": "Panel-Anzeigen",
             "Panel layout": "Panel-Layout",
-            "until quota reset": "bis zum Zurücksetzen des Kontingents"
+            "until quota reset": "bis zum Zurücksetzen des Kontingents",
+            "Reload session": "Sitzung neu laden",
+            "Signs in to Claude Code again to refresh the plan and session.": "Meldet sich erneut bei Claude Code an, um Tarif und Sitzung zu aktualisieren."
         },
         "fr_FR": {
             "weekly usage": "utilisation hebdomadaire",
@@ -760,7 +766,9 @@ QtObject {
             "When a provider is not running:": "Quand un fournisseur ne fonctionne pas :",
             "Panel meters": "Compteurs du panneau",
             "Panel layout": "Disposition du panneau",
-            "until quota reset": "jusqu'à la réinitialisation du quota"
+            "until quota reset": "jusqu'à la réinitialisation du quota",
+            "Reload session": "Recharger la session",
+            "Signs in to Claude Code again to refresh the plan and session.": "Se reconnecte à Claude Code pour actualiser le forfait et la session."
         },
         "es_ES": {
             "weekly usage": "uso semanal",
@@ -943,7 +951,9 @@ QtObject {
             "When a provider is not running:": "Cuando un proveedor no está en ejecución:",
             "Panel meters": "Medidores del panel",
             "Panel layout": "Diseño del panel",
-            "until quota reset": "hasta que se reinicie la cuota"
+            "until quota reset": "hasta que se reinicie la cuota",
+            "Reload session": "Recargar sesión",
+            "Signs in to Claude Code again to refresh the plan and session.": "Inicia sesión de nuevo en Claude Code para actualizar el plan y la sesión."
         },
         "it_IT": {
             "weekly usage": "utilizzo settimanale",
@@ -1126,7 +1136,9 @@ QtObject {
             "When a provider is not running:": "Quando un provider non è in esecuzione:",
             "Panel meters": "Indicatori del pannello",
             "Panel layout": "Layout pannello",
-            "until quota reset": "fino al ripristino della quota"
+            "until quota reset": "fino al ripristino della quota",
+            "Reload session": "Ricarica sessione",
+            "Signs in to Claude Code again to refresh the plan and session.": "Accede di nuovo a Claude Code per aggiornare il piano e la sessione."
         },
         "pt_BR": {
             "These options apply only when the widget is in a panel.": "Estas opções só valem quando o widget está num painel.",
@@ -1309,7 +1321,9 @@ QtObject {
             "When a provider is not running:": "Quando um provedor não está em execução:",
             "Panel meters": "Medidores do painel",
             "Panel layout": "Layout do painel",
-            "until quota reset": "até a redefinição da cota"
+            "until quota reset": "até a redefinição da cota",
+            "Reload session": "Recarregar sessão",
+            "Signs in to Claude Code again to refresh the plan and session.": "Faz login novamente no Claude Code para atualizar o plano e a sessão."
         },
         "ru_RU": {
             "weekly usage": "недельное использование",
@@ -1492,7 +1506,9 @@ QtObject {
             "When a provider is not running:": "Когда поставщик не запущен:",
             "Panel meters": "Индикаторы панели",
             "Panel layout": "Разметка панели",
-            "until quota reset": "до сброса квоты"
+            "until quota reset": "до сброса квоты",
+            "Reload session": "Перезагрузить сессию",
+            "Signs in to Claude Code again to refresh the plan and session.": "Повторный вход в Claude Code для обновления тарифа и сессии."
         },
         "pl_PL": {
             "weekly usage": "tygodniowe użycie",
@@ -1675,7 +1691,9 @@ QtObject {
             "When a provider is not running:": "Gdy dostawca nie jest uruchomiony:",
             "Panel meters": "Wskaźniki panelu",
             "Panel layout": "Układ panelu",
-            "until quota reset": "do zresetowania limitu"
+            "until quota reset": "do zresetowania limitu",
+            "Reload session": "Odśwież sesję",
+            "Signs in to Claude Code again to refresh the plan and session.": "Ponownie loguje się do Claude Code, aby odświeżyć plan i sesję."
         },
         "nl_NL": {
             "weekly usage": "wekelijks gebruik",
@@ -1858,7 +1876,9 @@ QtObject {
             "When a provider is not running:": "Wanneer een aanbieder niet draait:",
             "Panel meters": "Paneelindicatoren",
             "Panel layout": "Paneelindeling",
-            "until quota reset": "tot het quotum wordt gereset"
+            "until quota reset": "tot het quotum wordt gereset",
+            "Reload session": "Sessie herladen",
+            "Signs in to Claude Code again to refresh the plan and session.": "Meldt opnieuw aan bij Claude Code om het abonnement en de sessie te vernieuwen."
         },
         "tr_TR": {
             "weekly usage": "haftalık kullanım",
@@ -2041,7 +2061,9 @@ QtObject {
             "When a provider is not running:": "Bir sağlayıcı çalışmıyorken:",
             "Panel meters": "Panel ölçerleri",
             "Panel layout": "Panel düzeni",
-            "until quota reset": "kota sıfırlanana kadar"
+            "until quota reset": "kota sıfırlanana kadar",
+            "Reload session": "Oturumu yenile",
+            "Signs in to Claude Code again to refresh the plan and session.": "Planı ve oturumu yenilemek için Claude Code'a yeniden giriş yapar."
         },
         "ja_JP": {
             "weekly usage": "週間使用量",
@@ -2224,7 +2246,9 @@ QtObject {
             "When a provider is not running:": "プロバイダーが実行されていないとき:",
             "Panel meters": "パネルのメーター",
             "Panel layout": "パネルのレイアウト",
-            "until quota reset": "クォータがリセットされるまで"
+            "until quota reset": "クォータがリセットされるまで",
+            "Reload session": "セッションを再読み込み",
+            "Signs in to Claude Code again to refresh the plan and session.": "Claude Code に再ログインしてプランとセッションを更新します。"
         },
         "ko_KR": {
             "weekly usage": "주간 사용량",
@@ -2407,7 +2431,9 @@ QtObject {
             "When a provider is not running:": "제공자가 실행 중이 아닐 때:",
             "Panel meters": "패널 미터",
             "Panel layout": "패널 레이아웃",
-            "until quota reset": "할당량이 초기화될 때까지"
+            "until quota reset": "할당량이 초기화될 때까지",
+            "Reload session": "세션 새로고침",
+            "Signs in to Claude Code again to refresh the plan and session.": "요금제와 세션을 새로고침하기 위해 Claude Code에 다시 로그인합니다."
         },
         "zh_CN": {
             "weekly usage": "每周使用量",
@@ -2590,7 +2616,9 @@ QtObject {
             "When a provider is not running:": "当提供商未运行时：",
             "Panel meters": "面板仪表",
             "Panel layout": "面板布局",
-            "until quota reset": "直到配额重置"
+            "until quota reset": "直到配额重置",
+            "Reload session": "重新加载会话",
+            "Signs in to Claude Code again to refresh the plan and session.": "重新登录 Claude Code 以刷新套餐和会话。"
         },
         "zh_TW": {
             "weekly usage": "每週使用量",
@@ -2773,7 +2801,9 @@ QtObject {
             "When a provider is not running:": "當提供者未執行時：",
             "Panel meters": "面板儀表",
             "Panel layout": "面板版面",
-            "until quota reset": "直到配額重設"
+            "until quota reset": "直到配額重設",
+            "Reload session": "重新載入工作階段",
+            "Signs in to Claude Code again to refresh the plan and session.": "重新登入 Claude Code 以重新整理方案與工作階段。"
         }
     })
 

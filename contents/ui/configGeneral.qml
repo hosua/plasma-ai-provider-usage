@@ -9,6 +9,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 import org.kde.plasma.plasma5support as Plasma5Support
+import "usageparse.js" as UsageParse
 
 KCM.SimpleKCM {
     id: configPage
@@ -27,12 +28,14 @@ KCM.SimpleKCM {
     property int cfg_processCheckInterval
 
     // Widget version: the installed one from the package's metadata.json,
-    // the latest one from the KDE Store (only when update checks are on).
-    readonly property string storeProductId: "2331316"
+    // the latest one from the fork's GitHub metadata.json (only when update
+    // checks are on).
+    readonly property string widgetMetadataUrl: "https://raw.githubusercontent.com/hosua/plasma-ai-provider-usage/main/metadata.json"
+    readonly property string widgetUpdatesUrl: "https://github.com/hosua/plasma-ai-provider-usage"
     property string installedVersion: ""
-    property string storeVersion: ""
-    readonly property bool widgetUpdateAvailable: installedVersion !== "" && storeVersion !== ""
-        && isNewerVersion(storeVersion, installedVersion)
+    property string latestVersion: ""
+    readonly property bool widgetUpdateAvailable: installedVersion !== "" && latestVersion !== ""
+        && isNewerVersion(latestVersion, installedVersion)
 
     function isNewerVersion(a, b) {
         var pa = a.split(".").map(Number)
@@ -53,32 +56,29 @@ KCM.SimpleKCM {
             var stdout = data["stdout"] || ""
             disconnectSource(sourceName)
             if (sourceName.indexOf("cat ") === 0) {
-                try { configPage.installedVersion = JSON.parse(stdout).KPlugin.Version || "" } catch (e) {}
+                configPage.installedVersion = UsageParse.parseWidgetMetadataVersion(stdout)
             } else if (sourceName.indexOf("curl ") === 0) {
-                var m = stdout.match(/<content[^>]*>[\s\S]*?<version>([^<]+)<\/version>/)
-                if (m) configPage.storeVersion = m[1].trim()
+                configPage.latestVersion = UsageParse.parseWidgetMetadataVersion(stdout)
             }
         }
     }
 
-    function checkStoreVersion() {
+    function checkWidgetVersion() {
         if (cfg_checkWidgetUpdates)
-            versionSource.connectSource("curl -sS --max-time 10 https://api.kde-look.org/ocs/v1/content/data/" + storeProductId + " 2>/dev/null")
+            versionSource.connectSource("curl -sS --max-time 10 " + widgetMetadataUrl + " 2>/dev/null")
     }
 
     function openWidgetUpdates() {
-        versionSource.connectSource("sh -c 'if command -v knewstuff-dialog6 >/dev/null; then setsid knewstuff-dialog6 plasmoids.knsrc; "
-            + "elif command -v plasma-discover >/dev/null; then setsid plasma-discover --mode update; "
-            + "else xdg-open https://store.kde.org/p/" + storeProductId + "; fi >/dev/null 2>&1 &'")
+        versionSource.connectSource("sh -c 'xdg-open " + widgetUpdatesUrl + " >/dev/null 2>&1 &'")
     }
 
     Component.onCompleted: {
         var metadata = decodeURIComponent(Qt.resolvedUrl("../../metadata.json").toString().replace("file://", ""))
         versionSource.connectSource("cat '" + metadata + "'")
-        checkStoreVersion()
+        checkWidgetVersion()
     }
 
-    onCfg_checkWidgetUpdatesChanged: if (cfg_checkWidgetUpdates && storeVersion === "") checkStoreVersion()
+    onCfg_checkWidgetUpdatesChanged: if (cfg_checkWidgetUpdates && latestVersion === "") checkWidgetVersion()
 
     // Translation helper
     Translations {
@@ -180,14 +180,14 @@ KCM.SimpleKCM {
             }
 
             QQC2.Label {
-                visible: cfg_checkWidgetUpdates && configPage.storeVersion !== "" && !configPage.widgetUpdateAvailable
+                visible: cfg_checkWidgetUpdates && configPage.latestVersion !== "" && !configPage.widgetUpdateAvailable
                 text: "✓ " + tr("Up to date")
                 opacity: 0.7
             }
 
             QQC2.Label {
                 visible: configPage.widgetUpdateAvailable
-                text: "⬆ " + configPage.storeVersion + " " + tr("available")
+                text: "⬆ " + configPage.latestVersion + " " + tr("available")
                 font.bold: true
             }
 

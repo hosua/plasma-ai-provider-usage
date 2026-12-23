@@ -283,8 +283,41 @@ Item {
         eq("oc stats empty list", empty.length, 0)
     }
 
+    function testAuthFingerprint() {
+        eq("fp null", P.authFingerprint(null), "")
+        eq("fp signed out", P.authFingerprint(F.AUTH_OUT), "out")
+        eq("fp api key out", P.authFingerprint({ loggedIn: false, authMethod: "none" }), "out")
+        var a = P.authFingerprint(F.AUTH_IN)
+        eq("fp signed in stable", P.authFingerprint(JSON.parse(JSON.stringify(F.AUTH_IN))), a)
+        eq("fp has login expiry", a.indexOf("loginExpiresAt=2099-12-26T12:04:46.924Z") >= 0, true)
+        var relogin = JSON.parse(JSON.stringify(F.AUTH_IN))
+        relogin.loginExpiresAt = "2099-12-27T12:04:46.924Z"
+        eq("fp re-login changes", P.authFingerprint(relogin) !== a, true)
+        var plan = JSON.parse(JSON.stringify(F.AUTH_IN))
+        plan.planTier = "max_5x"
+        eq("fp plan changes", P.authFingerprint(plan) !== a, true)
+        eq("fp logged in no fields", P.authFingerprint({ loggedIn: true }), "in")
+    }
+
+    function testWidgetMetadata() {
+        eq("meta valid", P.parseWidgetMetadataVersion(JSON.stringify({ KPlugin: { Version: "3.1.0" } })), "3.1.0")
+        eq("meta trimmed", P.parseWidgetMetadataVersion('{"KPlugin":{"Version":" 3.1.0 "}}'), "3.1.0")
+        eq("meta two parts", P.parseWidgetMetadataVersion('{"KPlugin":{"Version":"4.2"}}'), "")
+        eq("meta four parts", P.parseWidgetMetadataVersion('{"KPlugin":{"Version":"3.0.0.1"}}'), "")
+        eq("meta invalid json", P.parseWidgetMetadataVersion("<html>404</html>"), "")
+        eq("meta empty", P.parseWidgetMetadataVersion(""), "")
+        eq("meta null", P.parseWidgetMetadataVersion(null), "")
+        eq("meta array", P.parseWidgetMetadataVersion("[]"), "")
+        eq("meta no plugin", P.parseWidgetMetadataVersion("{}"), "")
+        eq("meta plugin string", P.parseWidgetMetadataVersion('{"KPlugin":"x"}'), "")
+        eq("meta version number", P.parseWidgetMetadataVersion('{"KPlugin":{"Version":3}}'), "")
+        eq("meta version empty", P.parseWidgetMetadataVersion('{"KPlugin":{"Version":"  "}}'), "")
+        eq("meta version junk", P.parseWidgetMetadataVersion('{"KPlugin":{"Version":"main"}}'), "")
+        eq("meta truncated", P.parseWidgetMetadataVersion('{"KPlugin":{"Version":"3.0.0"'), "")
+    }
+
     Component.onCompleted: {
-        var tests = [testHelpers, testLiveShape, testSessionAndScopes, testExtra, testEmptyAndNull, testStates, testOauthShape, testOpenCode, testOpenCodeStats]
+        var tests = [testHelpers, testLiveShape, testSessionAndScopes, testExtra, testEmptyAndNull, testStates, testOauthShape, testOpenCode, testOpenCodeStats, testAuthFingerprint, testWidgetMetadata]
         for (var i = 0; i < tests.length; i++) {
             try {
                 tests[i]()

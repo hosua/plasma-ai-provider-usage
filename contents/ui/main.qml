@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
@@ -139,6 +140,26 @@ PlasmoidItem {
     // a past loginExpiresAt). The popup offers a "Sign in" button and
     // authWatcher picks the new sign-in up by itself.
     property bool signedOut: false
+    // Signed-in method and a fingerprint of the auth status from the latest
+    // usage run (usageparse.js authFingerprint). "Reload session" polls
+    // auth status for a few minutes and refreshes when the sign-in changes.
+    property string claudeAuthMethod: ""
+    property string claudeAuthFingerprint: ""
+    // Last account that answered auth status, to clear a stale plan only
+    // when the account changes (not when a known account reports no plan).
+    property string claudeAccountId: ""
+    property bool reloginWatchActive: false
+    property string reloginBaseline: ""
+    property bool reloginBaselineSet: false
+    property bool reloginTerminalPending: false
+    property bool reloginOpenLocked: false
+    // Only for a Claude.ai sign-in through Claude Code, not a custom endpoint
+    readonly property bool canReloadSession: root.claudeAuthMethod === "claude.ai"
+        && root.baseUrl === "" && !root.signedOut && !root.claudeCliMissing
+    // Ignore clicks while the first auth check is still pending, and keep
+    // the button disabled for a few seconds after opening a terminal so a
+    // double click does not launch two terminals.
+    readonly property bool reloadSessionDisabled: root.reloginTerminalPending || root.reloginOpenLocked
     property string loginEndedReason: ""
     // A sign-in worked since the widget started, so losing it is notified
     property bool wasSignedIn: false
@@ -167,6 +188,8 @@ PlasmoidItem {
         root.loginEndedReason = reason || ""
         root.wasSignedIn = false
         root.accountEmail = ""
+        root.claudeAuthMethod = ""
+        root.claudeAuthFingerprint = ""
         root.claudeSettled = true
         root.claudeUsageData = false
         root.errorMsg = root.loginEndedReason === "time_limit" ? i18n.tr("Sign-in expired") : i18n.tr("Not logged in")
@@ -177,6 +200,7 @@ PlasmoidItem {
         // authWatcher stays connected throughout.
         Qt.callLater(function() {
             root.signedOut = true
+            root.stopReloginWatch()
             root.hasRateLimitError = false
             root.rateLimitRetryCount = 0
             root.rateLimitRetryMs = 0
@@ -514,6 +538,82 @@ PlasmoidItem {
         }
     }
 
+    // Reload session: while already signed in, authWatcher is not connected
+    // (it only runs while signed out). Clicking Reload session clears the
+    // baseline, starts this watcher and opens `claude auth login` in a
+    // terminal once the first fresh auth status arrives (or after ~5 s if
+    // none does), exactly once per click. It then polls `claude auth status
+    // --json` through the runner's constant auth command for up to 5 minutes.
+    // On every fingerprint change it updates the baseline, marks signed in
+    // and runs a forced refresh, then keeps watching: an automatic token
+    // refresh also changes loginExpiresAt, so stopping at the first change
+    // would miss later sign-ins. A cancelled login leaves the fingerprint
+    // unchanged and the timer ends the watch. This source never changes its
+    // own connectedSources from onNewData (#32); markSignedOut stops the
+    // watch through Qt.callLater.
+    readonly property int reloginWatchMs: 300000
+    readonly property int reloginOpenDelayMs: 5000
+    readonly property int reloginOpenLockMs: 10000
+    Plasma5Support.DataSource {
+        id: reloginWatcher
+        engine: "executable"
+        interval: 5000
+        connectedSources: root.reloginWatchActive && !root.baseUrl && !root.claudeCliMissing
+            ? [root.usageAuthCmd] : []
+
+        onNewData: function(sourceName, data) {
+            if (!root.reloginWatchActive) return
+            var run = UsageParse.parseRunnerOutput(data["stdout"] || "")
+            if (!run.auth || run.auth.rc !== 0 || !run.auth.data || !run.auth.data.loggedIn) return
+            var fp = UsageParse.authFingerprint(run.auth.data)
+            if (fp === "" || fp === "out") return
+            if (!root.reloginBaselineSet) {
+                root.reloginBaseline = fp
+                root.reloginBaselineSet = true
+                if (root.reloginTerminalPending)
+                    Qt.callLater(function() { root.openReloginTerminal() })
+                return
+            }
+            if (fp !== root.reloginBaseline) {
+                console.log("Claude Usage: Claude Code sign-in changed, reloading usage and plan")
+                Qt.callLater(function() {
+                    if (!root.reloginWatchActive || !root.reloginBaselineSet) return
+                    if (fp === root.reloginBaseline) return
+                    // Leave the baseline untouched while a usage run is in
+                    // flight; the next poll sees the change again and retries.
+                    if (root.usageRunInFlight) return
+                    root.reloginBaseline = fp
+                    root.markSignedIn()
+                    root.refresh()
+                })
+            }
+        }
+    }
+
+    Timer {
+        id: reloginOpenTimer
+        interval: root.reloginOpenDelayMs
+        repeat: false
+        onTriggered: root.openReloginTerminal()
+    }
+
+    Timer {
+        id: reloginOpenLockTimer
+        interval: root.reloginOpenLockMs
+        repeat: false
+        onTriggered: root.reloginOpenLocked = false
+    }
+
+    Timer {
+        id: reloginWatchTimer
+        interval: root.reloginWatchMs
+        repeat: false
+        onTriggered: {
+            if (root.reloginWatchActive) console.log("Claude Usage: Reload session timed out, keeping the current sign-in")
+            root.stopReloginWatch()
+        }
+    }
+
     // Process checker: is a Claude Code process (not the widget's own) running?
     // Drives the visibility setting and the idle rate (usageIntervalMs), so it
     // runs in every visibility mode, as one persistent source.
@@ -623,6 +723,10 @@ PlasmoidItem {
             usageRunWatchdog.stop()
 
             root.accountEmail = ""
+            root.claudeAuthMethod = ""
+            root.claudeAuthFingerprint = ""
+            root.claudeAccountId = ""
+            root.stopReloginWatch()
             root.wasSignedIn = false
             root.claudeSettled = false
             root.claudeUsageData = false
@@ -924,6 +1028,42 @@ PlasmoidItem {
         claudeLauncher.connectSource(claudeDirEnvPrefix() + "bash -c 'cd $HOME && if command -v konsole >/dev/null; then konsole --hold -e env -u CLAUDECODE bash -lc \"" + cmd + "\"; elif command -v gnome-terminal >/dev/null; then gnome-terminal -- env -u CLAUDECODE bash -lc \"" + cmd + "; exec bash\"; elif command -v xfce4-terminal >/dev/null; then xfce4-terminal --hold -e \"env -u CLAUDECODE bash -lc \\\"" + cmd + "\\\"\"; elif command -v xterm >/dev/null; then xterm -hold -e env -u CLAUDECODE bash -lc \"" + cmd + "\"; fi &'")
     }
 
+    // "Reload session": sign in to Claude Code again without logging out first
+    // (closing the terminal early leaves the current sign-in intact). Each
+    // click clears the baseline and waits for a fresh auth status (up to 5 s)
+    // before opening the terminal once; the watcher above then refreshes on
+    // each sign-in change and runs a forced report, so auth status/plan and
+    // usage are re-read instead of the shared cache.
+    function reloadSession() {
+        if (!root.canReloadSession || root.reloadSessionDisabled) return
+        root.reloginBaseline = ""
+        root.reloginBaselineSet = false
+        root.reloginTerminalPending = true
+        reloginOpenTimer.restart()
+        root.reloginWatchActive = true
+        reloginWatchTimer.restart()
+    }
+
+    function openReloginTerminal() {
+        if (!root.reloginWatchActive || !root.reloginTerminalPending) return
+        root.reloginTerminalPending = false
+        reloginOpenTimer.stop()
+        root.reloginOpenLocked = true
+        reloginOpenLockTimer.restart()
+        root.launchInTerminal("claude auth login")
+    }
+
+    function stopReloginWatch() {
+        reloginWatchTimer.stop()
+        reloginOpenTimer.stop()
+        reloginOpenLockTimer.stop()
+        root.reloginWatchActive = false
+        root.reloginBaseline = ""
+        root.reloginBaselineSet = false
+        root.reloginTerminalPending = false
+        root.reloginOpenLocked = false
+    }
+
     // Usage comes from Claude Code (usage_report.sh), or from a custom
     // endpoint with an API key.
     function loadUsage(force) {
@@ -987,8 +1127,16 @@ PlasmoidItem {
         if (run.hooks > 0) console.log("Claude Usage: hook events ran during the usage run:", run.hooks)
 
         if (r.account && r.account.loggedIn) {
+            // An empty plan must not wipe a known one for the same account;
+            // clear it only when a different account answers.
+            if (root.claudeAccountId !== "" && root.claudeAccountId !== r.account.email)
+                root.planName = ""
+            root.claudeAccountId = r.account.email
             root.accountEmail = r.account.email
             if (r.account.plan !== "") root.planName = r.account.plan
+            root.claudeAuthMethod = r.account.authMethod
+            root.claudeAuthFingerprint = run.auth && run.auth.data
+                ? UsageParse.authFingerprint(run.auth.data) : ""
         }
         if (r.state !== "nocli" && (!root.cliChecked || root.claudeCliMissing)) {
             Qt.callLater(function() {
@@ -2320,8 +2468,11 @@ PlasmoidItem {
                             }
                             font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                             color: Kirigami.Theme.disabledTextColor
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                         }
-                        // Widget update: green pill, opens "Get New Widgets"
+                        // Widget update: green pill, opens the fork's GitHub page
                         Rectangle {
                             visible: root.widgetUpdateAvailable
                             Layout.preferredWidth: classicWidgetUpdateLabel.implicitWidth + Kirigami.Units.largeSpacing
@@ -2346,7 +2497,18 @@ PlasmoidItem {
                                 onClicked: root.openWidgetUpdates()
                             }
                         }
-                        Item { Layout.fillWidth: true }
+                        PlasmaComponents.ToolButton {
+                            visible: root.canReloadSession
+                            enabled: !root.reloadSessionDisabled
+                            icon.name: "user-identity"
+                            text: i18n.tr("Reload session")
+                            display: QQC2.AbstractButton.IconOnly
+                            onClicked: root.reloadSession()
+                            QQC2.ToolTip.visible: hovered
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            QQC2.ToolTip.text: i18n.tr("Reload session") + ": "
+                                + i18n.tr("Signs in to Claude Code again to refresh the plan and session.")
+                        }
                         PlasmaComponents.Button {
                             icon.name: "view-refresh"
                             text: i18n.tr("Refresh")
@@ -2708,9 +2870,10 @@ PlasmoidItem {
     }
 
     // ===== Widget update check =====
-    // Asks the KDE Store (the same data Discover uses) for this widget's latest
+    // Asks this fork's GitHub repository (raw metadata.json) for its latest
     // version once a day. Only a low-key label in the popup footer shows it.
-    readonly property string storeProductId: "2331316"
+    readonly property string widgetMetadataUrl: "https://raw.githubusercontent.com/hosua/plasma-ai-provider-usage/main/metadata.json"
+    readonly property string widgetUpdatesUrl: "https://github.com/hosua/plasma-ai-provider-usage"
     readonly property string widgetVersion: Plasmoid.metaData.version || ""
     property string widgetLatestVersion: ""
     readonly property bool widgetUpdateAvailable: Plasmoid.configuration.checkWidgetUpdates !== false
@@ -2725,13 +2888,13 @@ PlasmoidItem {
         onNewData: function(sourceName, data) {
             var stdout = data["stdout"] || ""
             disconnectSource(sourceName)
-            var m = stdout.match(/<content[^>]*>[\s\S]*?<version>([^<]+)<\/version>/)
-            if (m) {
-                root.widgetLatestVersion = m[1].trim()
+            var version = UsageParse.parseWidgetMetadataVersion(stdout)
+            if (version !== "") {
+                root.widgetLatestVersion = version
                 widgetUpdateTimer.interval = 86400000
-                console.log("Claude Usage: widget store version:", root.widgetLatestVersion, "installed:", root.widgetVersion)
+                console.log("Claude Usage: widget latest version:", root.widgetLatestVersion, "installed:", root.widgetVersion)
             } else {
-                // offline at login, or the Store is down: try again in an hour
+                // offline at login, a 404 or invalid metadata.json: retry in an hour
                 widgetUpdateTimer.interval = 3600000
             }
         }
@@ -2742,7 +2905,7 @@ PlasmoidItem {
         interval: 120000   // first check shortly after login, then daily
         running: Plasmoid.configuration.checkWidgetUpdates !== false
         repeat: true
-        onTriggered: widgetUpdateChecker.connectSource("curl -sS" + curlProxyArg() + " --max-time 10 https://api.kde-look.org/ocs/v1/content/data/" + root.storeProductId + " 2>/dev/null")
+        onTriggered: widgetUpdateChecker.connectSource("curl -sS" + curlProxyArg() + " --max-time 10 " + root.widgetMetadataUrl + " 2>/dev/null")
     }
 
     Plasma5Support.DataSource {
@@ -2752,11 +2915,10 @@ PlasmoidItem {
         onNewData: function(sourceName, data) { disconnectSource(sourceName) }
     }
 
-    // "Get New Widgets" lists the update reliably; Discover and the Store page are fallbacks.
+    // Opens the fork's GitHub page (not the original KDE Store entry, which
+    // would install the original author's widget instead of this fork).
     function openWidgetUpdates() {
-        widgetUpdateLauncher.connectSource("sh -c 'if command -v knewstuff-dialog6 >/dev/null; then setsid knewstuff-dialog6 plasmoids.knsrc; "
-            + "elif command -v plasma-discover >/dev/null; then setsid plasma-discover --mode update; "
-            + "else xdg-open https://store.kde.org/p/" + root.storeProductId + "; fi >/dev/null 2>&1 &'")
+        widgetUpdateLauncher.connectSource("sh -c 'xdg-open " + root.widgetUpdatesUrl + " >/dev/null 2>&1 &'")
     }
 
     // "Show remaining instead of used" (General tab). Only what is drawn flips;

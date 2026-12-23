@@ -5,6 +5,7 @@
 */
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
@@ -982,7 +983,7 @@ Item {
                         Item { Layout.fillWidth: true }
                     }
 
-                    // Widget update: green pill, opens "Get New Widgets"
+                    // Widget update: green pill, opens the fork's GitHub page
                     RowLayout {
                         visible: root.widgetUpdateAvailable
                         Layout.fillWidth: true
@@ -1031,6 +1032,20 @@ Item {
                             Layout.minimumWidth: 0
                         }
 
+                        PlasmaComponents.ToolButton {
+                            visible: root.canReloadSession
+                            enabled: !root.reloadSessionDisabled
+                            icon.name: "user-identity"
+                            text: i18n.tr("Reload session")
+                            display: QQC2.AbstractButton.IconOnly
+                            Layout.fillWidth: false
+                            Layout.minimumWidth: implicitWidth
+                            onClicked: root.reloadSession()
+                            QQC2.ToolTip.visible: hovered
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            QQC2.ToolTip.text: i18n.tr("Reload session") + ": "
+                                + i18n.tr("Signs in to Claude Code again to refresh the plan and session.")
+                        }
                         PlasmaComponents.ToolButton {
                             icon.name: "view-refresh"
                             text: i18n.tr("Refresh")
