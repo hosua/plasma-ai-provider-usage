@@ -45,13 +45,26 @@ Item {
     }
 
 
+    // Size and Spacing presets (Panel tab); "large" is the default. Size only
+    // changes heights (icon, gauges, numbers), never the gauge widths.
+    readonly property string sizePreset: Plasmoid.configuration.panelSize || "large"
+    readonly property real sizeScale: sizePreset === "small" ? 0.64 : sizePreset === "medium" ? 0.82 : 1
+    // Numbers, rings and dots shrink less, or they become unreadable
+    readonly property real textScale: sizePreset === "small" ? 0.76 : sizePreset === "medium" ? 0.88 : 1
+    readonly property string spacingPreset: Plasmoid.configuration.panelSpacing || "large"
+    readonly property real spacingScale: spacingPreset === "small" ? 0.5 : spacingPreset === "medium" ? 0.75 : 1
+    // Between neighbouring items and, added to two itemGaps, between providers
+    readonly property int itemGap: Math.round(Kirigami.Units.smallSpacing * spacingScale)
+    readonly property int providerGap: Math.round(Kirigami.Units.smallSpacing
+        * (spacingPreset === "small" ? 0.25 : spacingPreset === "medium" ? 0.5 : 1))
+
     // An explicitly set icon size is not scaled -- the settings page shows it
     // in pixels, so scaling it would make that label a lie -- but, like every
     // metric, it is capped at the panel thickness so it can't be clipped.
     // "Auto" means "pick something sensible", and the metrics scale is part of that.
-    readonly property int effectiveIconSize: fitted(Plasmoid.configuration.iconSize > 0
+    readonly property int effectiveIconSize: Math.round(fitted(Plasmoid.configuration.iconSize > 0
         ? Plasmoid.configuration.iconSize
-        : Math.round(Kirigami.Units.iconSizes.smallMedium * root.metricsScale))
+        : Math.round(Kirigami.Units.iconSizes.smallMedium * root.metricsScale)) * compact.sizeScale)
 
     // OpenCode group helpers (second provider)
     readonly property bool ocRolling: root.opencode.hasRolling
@@ -82,7 +95,7 @@ Item {
     readonly property bool claudeAllowed: !compact.hideClaudeForPrimary || compact.secondaryRevealed
     readonly property bool opencodeAllowed: !compact.hideOpencodeForPrimary || compact.secondaryRevealed
 
-    readonly property int ringSize: fitted(Math.round(28 * root.metricsScale))
+    readonly property int ringSize: Math.round(fitted(Math.round(28 * root.metricsScale)) * compact.textScale)
     // Derived from the ring's real size, not from the scale, so a panel-capped
     // ring keeps a stroke that fits it. The stroke grows more slowly than the
     // ring: scaling it proportionally keeps the ring looking like a magnified
@@ -96,18 +109,17 @@ Item {
 
     readonly property real ringLogoScale: Math.max(50, Math.min(Plasmoid.configuration.ringLogoSize || 85, 100)) / 100
     readonly property int barWidth: Math.round(32 * root.metricsScale)
-    // In a vertical layout the widget's height comes from usageRow's implicit
-    // height, so a bar sized to its parent's height would feed back into it and
-    // the layout never settles (plasmashell hangs at 100% CPU, #26). Give the
-    // bar its own height there; horizontally the panel fixes the row height.
-    readonly property int barHeight: fitted(Math.round(Kirigami.Units.iconSizes.medium * root.metricsScale))
+    // As tall as the icon. Never size a gauge from its parent's height: in a
+    // vertical layout that height comes from usageRow's implicit height, and
+    // the layout never settles (plasmashell hangs at 100% CPU, #26).
+    readonly property int barHeight: compact.effectiveIconSize
     // Capped against the bar's own height: a number taller than roughly half
     // the bar fills it edge to edge, and centring the font's bounding box then
     // reads as the digits sitting too high, since digits have no descenders.
-    readonly property int barFontSize: compact.availableHeight < 0
+    readonly property int barFontSize: Math.round((compact.availableHeight < 0
         ? Math.round(9 * root.metricsScale)
-        : Math.min(Math.round(9 * root.metricsScale), Math.round(compact.availableHeight * 0.5))
-    readonly property int dotSize: fitted(Math.round(10 * root.metricsScale))
+        : Math.min(Math.round(9 * root.metricsScale), Math.round(compact.availableHeight * 0.5))) * compact.textScale)
+    readonly property int dotSize: Math.round(fitted(Math.round(10 * root.metricsScale)) * compact.textScale)
     // In a vertical panel the gauge sits above its number and must fit the
     // panel's width: five segments and four gaps take about 8 segment widths.
     // The budget comes from the panel thickness, never from the content.
@@ -117,12 +129,15 @@ Item {
         : Math.max(3, Math.round(4 * root.metricsScale))
     // The "1d" that marks the Today meter in the Text, Bar and Segments styles
     readonly property int todayLabelSize: Math.max(7, Math.round(compact.textFontSize * 0.75))
-    readonly property int segmentHeight: fitted(Math.round(compact.textFontSize * 0.85))
+    readonly property int segmentHeight: compact.effectiveIconSize
+    readonly property int segmentGap: compact.spacingPreset === "large"
+        ? Math.max(1, Math.round(compact.segmentWidth / 2)) : 1
+    readonly property int numberGap: Math.max(2, Math.round(Math.max(3, compact.segmentWidth) * compact.spacingScale))
     // Capped so the text fits the panel thickness (text line height is ~1.4x the pixel size).
-    readonly property int textFontSize: compact.availableHeight < 0
+    readonly property int textFontSize: Math.round((compact.availableHeight < 0
         ? Math.round(Kirigami.Theme.defaultFont.pixelSize * root.metricsScale)
         : Math.min(Math.round(Kirigami.Theme.defaultFont.pixelSize * root.metricsScale),
-                   Math.max(Kirigami.Theme.defaultFont.pixelSize, Math.floor(compact.availableHeight / 1.4)))
+                   Math.max(Kirigami.Theme.defaultFont.pixelSize, Math.floor(compact.availableHeight / 1.4)))) * compact.textScale)
 
     Layout.minimumWidth: usageRow.implicitWidth + (Plasmoid.configuration.panelMargin !== undefined ? Plasmoid.configuration.panelMargin : 4) * 2
     Layout.minimumHeight: root.isVerticalLayout ? usageRow.implicitHeight + (Plasmoid.configuration.panelMargin !== undefined ? Plasmoid.configuration.panelMargin : 4) * 2 : Kirigami.Units.iconSizes.medium
@@ -171,8 +186,8 @@ Item {
         columns: root.isVerticalLayout ? 1 : -1
         rows: root.isVerticalLayout ? -1 : 1
         flow: root.isVerticalLayout ? GridLayout.TopToBottom : GridLayout.LeftToRight
-        columnSpacing: Kirigami.Units.smallSpacing
-        rowSpacing: Kirigami.Units.smallSpacing / 2
+        columnSpacing: compact.itemGap
+        rowSpacing: Math.round(compact.itemGap / 2)
 
         // Generic widget icon whenever no provider draws anything in the panel
         Item {
@@ -194,7 +209,7 @@ Item {
             visible: root.claudeIconShown && compact.claudeAllowed && Plasmoid.configuration.showIcon !== false
             Layout.preferredWidth: compact.effectiveIconSize
             Layout.preferredHeight: compact.effectiveIconSize
-            Layout.rightMargin: Kirigami.Units.smallSpacing
+            Layout.rightMargin: compact.itemGap
 
             Image {
                 anchors.fill: parent
@@ -286,7 +301,7 @@ Item {
             model: root.modelLimits
             delegate: Row {
                 visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
-                spacing: Kirigami.Units.smallSpacing
+                spacing: compact.itemGap
 
                 PlasmaComponents.Label {
                     visible: !root.isVerticalLayout && ((Plasmoid.configuration.showSession !== false) || (Plasmoid.configuration.showWeekly !== false))
@@ -317,8 +332,8 @@ Item {
         Grid {
             visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "text" && root.dailyTarget !== null && root.metricsVisible
             columns: root.isVerticalLayout ? 1 : 3
-            columnSpacing: Kirigami.Units.smallSpacing
-            rowSpacing: Kirigami.Units.smallSpacing / 2
+            columnSpacing: compact.itemGap
+            rowSpacing: Math.round(compact.itemGap / 2)
             verticalItemAlignment: Grid.AlignVCenter
 
             PlasmaComponents.Label {
@@ -351,7 +366,7 @@ Item {
         Item {
             visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showSession !== false) && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
-            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            Layout.preferredHeight: compact.barHeight
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
 
             Rectangle {
@@ -397,7 +412,7 @@ Item {
         Item {
             visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
-            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            Layout.preferredHeight: compact.barHeight
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
 
             Rectangle {
@@ -445,7 +460,7 @@ Item {
             delegate: Item {
                 visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 Layout.preferredWidth: compact.barWidth
-                Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+                Layout.preferredHeight: compact.barHeight
                 opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
 
                 Rectangle {
@@ -492,7 +507,7 @@ Item {
         Item {
             visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "bar" && root.dailyTarget !== null && root.metricsVisible
             Layout.preferredWidth: compact.barWidth
-            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            Layout.preferredHeight: compact.barHeight
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
 
             Rectangle {
@@ -547,21 +562,27 @@ Item {
             litColor: root.getUsageColor(root.sessionUsagePercent, root.useTimeAware ? root.sessionTimePct : undefined, root.sessionSeverity)
             numberColor: root.useTimeAware ? root.getUsageColor(root.sessionUsagePercent, root.sessionTimePct, root.sessionSeverity) : Kirigami.Theme.textColor
             stacked: compact.inVerticalPanel
+            inverted: root.showRemaining
             segmentWidth: compact.segmentWidth
             segmentHeight: compact.segmentHeight
+            segmentGap: compact.segmentGap
+            numberGap: compact.numberGap
             fontSize: compact.textFontSize
         }
 
         SegmentMeter {
             visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && (Plasmoid.configuration.showWeekly !== false) && root.metricsVisible
-            Layout.leftMargin: !root.isVerticalLayout && Plasmoid.configuration.showSession !== false ? Kirigami.Units.smallSpacing : 0
+            Layout.leftMargin: !root.isVerticalLayout && Plasmoid.configuration.showSession !== false ? compact.itemGap : 0
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
             percent: root.shown(root.weeklyUsagePercent)
             litColor: root.getUsageColor(root.weeklyUsagePercent, root.useTimeAware ? root.weeklyTimePct : undefined, root.weeklySeverity)
             numberColor: root.useTimeAware ? root.getUsageColor(root.weeklyUsagePercent, root.weeklyTimePct, root.weeklySeverity) : Kirigami.Theme.textColor
             stacked: compact.inVerticalPanel
+            inverted: root.showRemaining
             segmentWidth: compact.segmentWidth
             segmentHeight: compact.segmentHeight
+            segmentGap: compact.segmentGap
+            numberGap: compact.numberGap
             fontSize: compact.textFontSize
         }
 
@@ -571,21 +592,24 @@ Item {
                 visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && root.isModelShownInPanel(modelData.label) && root.metricsVisible
                 Layout.leftMargin: !root.isVerticalLayout && (Plasmoid.configuration.showSession !== false
                     || Plasmoid.configuration.showWeekly !== false || compact.modelShownBefore(index))
-                    ? Kirigami.Units.smallSpacing : 0
+                    ? compact.itemGap : 0
                 opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
                 percent: root.shown(modelData.percent)
                 litColor: root.getUsageColor(modelData.percent, root.useTimeAware ? root.weeklyTimePct : undefined, modelData.severity)
                 numberColor: root.useTimeAware ? root.getUsageColor(modelData.percent, root.weeklyTimePct, modelData.severity) : Kirigami.Theme.textColor
                 stacked: compact.inVerticalPanel
+                inverted: root.showRemaining
                 segmentWidth: compact.segmentWidth
                 segmentHeight: compact.segmentHeight
+                segmentGap: compact.segmentGap
+                numberGap: compact.numberGap
                 fontSize: compact.textFontSize
             }
         }
 
         SegmentMeter {
             visible: root.claudeMeterShown && compact.claudeAllowed && root.showUsageStats && root.effectivePanelStyle === "segments" && root.dailyTarget !== null && root.metricsVisible
-            Layout.leftMargin: !root.isVerticalLayout && compact.meterShownBeforeToday ? Kirigami.Units.smallSpacing : 0
+            Layout.leftMargin: !root.isVerticalLayout && compact.meterShownBeforeToday ? compact.itemGap : 0
             opacity: (root.hasTokenError || root.hasRateLimitError) ? 0.5 : root.isStale ? 0.6 : 1.0
             percent: root.dailyTargetShown
             numberText: root.dailyTargetNumber
@@ -594,8 +618,11 @@ Item {
             litColor: root.dailyTargetColor
             numberColor: root.useTimeAware ? root.dailyTargetColor : Kirigami.Theme.textColor
             stacked: compact.inVerticalPanel
+            inverted: root.showRemaining
             segmentWidth: compact.segmentWidth
             segmentHeight: compact.segmentHeight
+            segmentGap: compact.segmentGap
+            numberGap: compact.numberGap
             fontSize: compact.textFontSize
         }
 
@@ -680,15 +707,15 @@ Item {
 
         Item {
             visible: root.opencodeIconShown && compact.opencodeAllowed && root.claudeShown
-            Layout.preferredWidth: root.isVerticalLayout ? 2 : Kirigami.Units.smallSpacing
-            Layout.preferredHeight: root.isVerticalLayout ? Kirigami.Units.smallSpacing : 2
+            Layout.preferredWidth: root.isVerticalLayout ? 2 : compact.providerGap
+            Layout.preferredHeight: root.isVerticalLayout ? compact.providerGap : 2
         }
 
         Item {
             visible: root.opencodeIconShown && compact.opencodeAllowed && Plasmoid.configuration.showIcon !== false
             Layout.preferredWidth: compact.effectiveIconSize
             Layout.preferredHeight: compact.effectiveIconSize
-            Layout.rightMargin: Kirigami.Units.smallSpacing
+            Layout.rightMargin: compact.itemGap
 
             Image {
                 anchors.fill: parent
@@ -747,7 +774,7 @@ Item {
 
         Row {
             visible: root.opencodeUsageShown && compact.opencodeAllowed && compact.ocMonthly && root.effectivePanelStyle === "text"
-            spacing: Kirigami.Units.smallSpacing
+            spacing: compact.itemGap
 
             PlasmaComponents.Label {
                 visible: !root.isVerticalLayout && (compact.ocRolling || compact.ocWeekly)
@@ -779,7 +806,7 @@ Item {
         Item {
             visible: root.opencodeUsageShown && compact.opencodeAllowed && compact.ocRolling && root.effectivePanelStyle === "bar"
             Layout.preferredWidth: compact.barWidth
-            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            Layout.preferredHeight: compact.barHeight
             opacity: compact.ocOpacity
 
             Rectangle {
@@ -825,7 +852,7 @@ Item {
         Item {
             visible: root.opencodeUsageShown && compact.opencodeAllowed && compact.ocWeekly && root.effectivePanelStyle === "bar"
             Layout.preferredWidth: compact.barWidth
-            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            Layout.preferredHeight: compact.barHeight
             opacity: compact.ocOpacity
 
             Rectangle {
@@ -871,7 +898,7 @@ Item {
         Item {
             visible: root.opencodeUsageShown && compact.opencodeAllowed && compact.ocMonthly && root.effectivePanelStyle === "bar"
             Layout.preferredWidth: compact.barWidth
-            Layout.preferredHeight: root.isVerticalLayout ? compact.barHeight : parent.height
+            Layout.preferredHeight: compact.barHeight
             opacity: compact.ocOpacity
 
             Rectangle {
@@ -923,34 +950,43 @@ Item {
             litColor: root.getUsageColor(root.opencode.rollingPercent, root.useTimeAware ? root.opencode.rollingTimePct : undefined)
             numberColor: root.useTimeAware ? root.getUsageColor(root.opencode.rollingPercent, root.opencode.rollingTimePct) : Kirigami.Theme.textColor
             stacked: compact.inVerticalPanel
+            inverted: root.showRemaining
             segmentWidth: compact.segmentWidth
             segmentHeight: compact.segmentHeight
+            segmentGap: compact.segmentGap
+            numberGap: compact.numberGap
             fontSize: compact.textFontSize
         }
 
         SegmentMeter {
             visible: root.opencodeUsageShown && compact.opencodeAllowed && compact.ocWeekly && root.effectivePanelStyle === "segments"
-            Layout.leftMargin: !root.isVerticalLayout && compact.ocRolling ? Kirigami.Units.smallSpacing : 0
+            Layout.leftMargin: !root.isVerticalLayout && compact.ocRolling ? compact.itemGap : 0
             opacity: compact.ocOpacity
             percent: root.shown(root.opencode.weeklyPercent)
             litColor: root.getUsageColor(root.opencode.weeklyPercent, root.useTimeAware ? root.opencode.weeklyTimePct : undefined)
             numberColor: root.useTimeAware ? root.getUsageColor(root.opencode.weeklyPercent, root.opencode.weeklyTimePct) : Kirigami.Theme.textColor
             stacked: compact.inVerticalPanel
+            inverted: root.showRemaining
             segmentWidth: compact.segmentWidth
             segmentHeight: compact.segmentHeight
+            segmentGap: compact.segmentGap
+            numberGap: compact.numberGap
             fontSize: compact.textFontSize
         }
 
         SegmentMeter {
             visible: root.opencodeUsageShown && compact.opencodeAllowed && compact.ocMonthly && root.effectivePanelStyle === "segments"
-            Layout.leftMargin: !root.isVerticalLayout && (compact.ocRolling || compact.ocWeekly) ? Kirigami.Units.smallSpacing : 0
+            Layout.leftMargin: !root.isVerticalLayout && (compact.ocRolling || compact.ocWeekly) ? compact.itemGap : 0
             opacity: compact.ocOpacity
             percent: root.shown(root.opencode.monthlyPercent)
             litColor: root.getUsageColor(root.opencode.monthlyPercent, root.useTimeAware ? root.opencode.monthlyTimePct : undefined)
             numberColor: root.useTimeAware ? root.getUsageColor(root.opencode.monthlyPercent, root.opencode.monthlyTimePct) : Kirigami.Theme.textColor
             stacked: compact.inVerticalPanel
+            inverted: root.showRemaining
             segmentWidth: compact.segmentWidth
             segmentHeight: compact.segmentHeight
+            segmentGap: compact.segmentGap
+            numberGap: compact.numberGap
             fontSize: compact.textFontSize
         }
 

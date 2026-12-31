@@ -6,9 +6,9 @@ A KDE Plasma 6 widget that displays your AI provider usage statistics (Claude Co
 
 ## Features
 
-- **4 Panel Styles**: Ring (anti-aliased progress rings), Text (percentage + dot), Bar (vertical bars with time marker), Segments (five-step gauge + number)
+- **4 Panel Styles**: Ring (anti-aliased progress rings), Text (percentage + dot), Bar (vertical bars with time marker), Segments (five gradually filling bars + number)
   ![Panel](screenshots/panel.png)
-- **Panel Customization**: Metrics size (100–300%), ring center (percent, Claude logo, or logo + percent) with adjustable logo size, 5h/7d window labels, panel margin and icon size
+- **Panel Customization**: Size and Spacing (Small, Medium, Large), metrics size (100–300%), ring center (percent, Claude logo, or logo + percent) with adjustable logo size, 5h/7d window labels, panel margin and icon size
 - **Show Remaining**: Optionally show how much of each limit is left instead of how much is used
 - **Daily Target**: Optional "Today" meter for spreading the weekly limit over your workdays (Mon–Fri, Sun–Thu or every day): it starts at 0% each day and reaches 100% when weekly usage reaches an even share of the weekly limit up to the end of today (e.g. 40% on the second of five workdays)
 - **Time-Proportional Coloring**: Colors based on elapsed time vs usage ratio (configurable, can switch to fixed 50/80/100% thresholds), plus a dashed even-pace line in the 7-day trend
@@ -72,7 +72,7 @@ kpackagetool6 -t Plasma/Applet -i claude-usage-widget.plasmoid
 Right-click the widget and select **Configure...** to open the settings. They are grouped into tabs:
 
 - **General**: language, global refresh interval, notifications, update checks, service status, colors, visibility when a provider is not running
-- **Panel**: style, per-meter checkboxes grouped by provider (**Claude**: Session, Weekly and the model-limit checkboxes, ticked by default; **OpenCode**: Rolling (5h), Weekly, Monthly), layout, primary-provider-only mode (show only Claude or only OpenCode in the panel and reveal the other provider on hover or while the popup is open; falls back to a provider with usage if the primary has none or is process-hidden), metrics size, margin, ring center and logo size, window labels, shared panel icon
+- **Panel**: style, size and spacing, per-meter checkboxes grouped by provider (**Claude**: Session, Weekly and the model-limit checkboxes, ticked by default; **OpenCode**: Rolling (5h), Weekly, Monthly), layout, primary-provider-only mode (show only Claude or only OpenCode in the panel and reveal the other provider on hover or while the popup is open; falls back to a provider with usage if the primary has none or is process-hidden), metrics size, margin, ring center and logo size, window labels, shared panel icon
 - **Popup**: card or classic style, scrolling, desktop background opacity, card order, quick links
 - **Account**: Claude config folder, custom usage endpoint, proxy
 

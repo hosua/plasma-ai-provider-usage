@@ -42,6 +42,14 @@
             <label>Metrics size as a percentage (100 = default)</label>
             <default>100</default>
         </entry>
+        <entry name="panelSize" type="String">
+            <label>Panel height preset for icon, gauges and numbers (small, medium or large)</label>
+            <default>large</default>
+        </entry>
+        <entry name="panelSpacing" type="String">
+            <label>Space between panel gauges and providers (small, medium or large)</label>
+            <default>large</default>
+        </entry>
         <entry name="showWindowLabels" type="Bool">
             <label>Show 5h/7d window labels on the panel rings</label>
             <default>false</default>

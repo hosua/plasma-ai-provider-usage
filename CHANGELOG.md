@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Size** and **Spacing** settings (Small, Medium, Large) on the Panel tab. Size changes the height of the icon, gauges and numbers without changing gauge widths; Spacing changes the gaps between gauges and providers.
+
+### Changed
+
+- Large (the default) makes the Segments and Bar gauges as tall as the icon.
+- Segments style: unused parts are white (the theme's text colour) and each segment fills gradually with its 20% step instead of lighting all at once. With Show remaining the colours invert, so the white part is what is left and the status colour is what has been used.
+
 ### Fixed
 
 - Per-model weekly limits (e.g. Fable) now show in the panel, popup and tooltip as soon as Claude reports them, without ticking a setting first. Unticking a model on the Panel tab hides it (`hideModelLimits` replaces `showModelLimits`).

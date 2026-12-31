@@ -167,6 +167,11 @@ QtObject {
             "Window labels:": "Window labels:",
             "Show 5h/7d on rings": "Show 5h/7d on rings",
             "Panel margin:": "Panel margin:",
+            "Size:": "Size:",
+            "Spacing:": "Spacing:",
+            "Small": "Small",
+            "Medium": "Medium",
+            "Large": "Large",
             "Percent": "Percent",
             "Logo": "Logo",
             "Logo + %": "Logo + %",
@@ -360,6 +365,11 @@ QtObject {
             "Window labels:": "Ablak feliratok:",
             "Show 5h/7d on rings": "5h/7d a gyűrűkön",
             "Panel margin:": "Panel margó:",
+            "Size:": "Méret:",
+            "Spacing:": "Térköz:",
+            "Small": "Kicsi",
+            "Medium": "Közepes",
+            "Large": "Nagy",
             "Percent": "Százalék",
             "Logo": "Logó",
             "Logo + %": "Logó + %",
@@ -403,6 +413,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Újra bejelentkezik a Claude Code-ba, hogy frissítse a csomagot és a munkamenetet."
         },
         "de_DE": {
+            "Size:": "Größe:",
+            "Spacing:": "Abstand:",
+            "Small": "Klein",
+            "Medium": "Mittel",
+            "Large": "Groß",
             "weekly usage": "wöchentliche Nutzung",
             "Colors": "Farben",
             "Token Stats (Today)": "Token-Statistik (heute)",
@@ -589,6 +604,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Meldet sich erneut bei Claude Code an, um Tarif und Sitzung zu aktualisieren."
         },
         "fr_FR": {
+            "Size:": "Taille :",
+            "Spacing:": "Espacement :",
+            "Small": "Petit",
+            "Medium": "Moyen",
+            "Large": "Grand",
             "weekly usage": "utilisation hebdomadaire",
             "Colors": "Couleurs",
             "Token Stats (Today)": "Statistiques de tokens (aujourd'hui)",
@@ -775,6 +795,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Se reconnecte à Claude Code pour actualiser le forfait et la session."
         },
         "es_ES": {
+            "Size:": "Tamaño:",
+            "Spacing:": "Espaciado:",
+            "Small": "Pequeño",
+            "Medium": "Mediano",
+            "Large": "Grande",
             "weekly usage": "uso semanal",
             "Colors": "Colores",
             "Token Stats (Today)": "Estadísticas de tokens (hoy)",
@@ -961,6 +986,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Inicia sesión de nuevo en Claude Code para actualizar el plan y la sesión."
         },
         "it_IT": {
+            "Size:": "Dimensione:",
+            "Spacing:": "Spaziatura:",
+            "Small": "Piccola",
+            "Medium": "Media",
+            "Large": "Grande",
             "weekly usage": "utilizzo settimanale",
             "Colors": "Colori",
             "Token Stats (Today)": "Statistiche token (oggi)",
@@ -1147,6 +1177,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Accede di nuovo a Claude Code per aggiornare il piano e la sessione."
         },
         "pt_BR": {
+            "Size:": "Tamanho:",
+            "Spacing:": "Espaçamento:",
+            "Small": "Pequeno",
+            "Medium": "Médio",
+            "Large": "Grande",
             "These options apply only when the widget is in a panel.": "Estas opções só valem quando o widget está num painel.",
             "weekly usage": "uso semanal",
             "Colors": "Cores",
@@ -1333,6 +1368,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Faz login novamente no Claude Code para atualizar o plano e a sessão."
         },
         "ru_RU": {
+            "Size:": "Размер:",
+            "Spacing:": "Интервал:",
+            "Small": "Маленький",
+            "Medium": "Средний",
+            "Large": "Большой",
             "weekly usage": "недельное использование",
             "Colors": "Цвета",
             "Token Stats (Today)": "Статистика токенов (сегодня)",
@@ -1519,6 +1559,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Повторный вход в Claude Code для обновления тарифа и сессии."
         },
         "pl_PL": {
+            "Size:": "Rozmiar:",
+            "Spacing:": "Odstępy:",
+            "Small": "Mały",
+            "Medium": "Średni",
+            "Large": "Duży",
             "weekly usage": "tygodniowe użycie",
             "Colors": "Kolory",
             "Token Stats (Today)": "Statystyki tokenów (dzisiaj)",
@@ -1705,6 +1750,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Ponownie loguje się do Claude Code, aby odświeżyć plan i sesję."
         },
         "nl_NL": {
+            "Size:": "Grootte:",
+            "Spacing:": "Tussenruimte:",
+            "Small": "Klein",
+            "Medium": "Middel",
+            "Large": "Groot",
             "weekly usage": "wekelijks gebruik",
             "Colors": "Kleuren",
             "Token Stats (Today)": "Tokenstatistieken (vandaag)",
@@ -1891,6 +1941,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Meldt opnieuw aan bij Claude Code om het abonnement en de sessie te vernieuwen."
         },
         "tr_TR": {
+            "Size:": "Boyut:",
+            "Spacing:": "Aralık:",
+            "Small": "Küçük",
+            "Medium": "Orta",
+            "Large": "Büyük",
             "weekly usage": "haftalık kullanım",
             "Colors": "Renkler",
             "Token Stats (Today)": "Jeton istatistikleri (bugün)",
@@ -2077,6 +2132,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Planı ve oturumu yenilemek için Claude Code'a yeniden giriş yapar."
         },
         "ja_JP": {
+            "Size:": "サイズ:",
+            "Spacing:": "間隔:",
+            "Small": "小",
+            "Medium": "中",
+            "Large": "大",
             "weekly usage": "週間使用量",
             "Colors": "色",
             "Token Stats (Today)": "トークン統計（今日）",
@@ -2263,6 +2323,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "Claude Code に再ログインしてプランとセッションを更新します。"
         },
         "ko_KR": {
+            "Size:": "크기:",
+            "Spacing:": "간격:",
+            "Small": "작게",
+            "Medium": "보통",
+            "Large": "크게",
             "weekly usage": "주간 사용량",
             "Colors": "색상",
             "Token Stats (Today)": "토큰 통계 (오늘)",
@@ -2449,6 +2514,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "요금제와 세션을 새로고침하기 위해 Claude Code에 다시 로그인합니다."
         },
         "zh_CN": {
+            "Size:": "大小:",
+            "Spacing:": "间距:",
+            "Small": "小",
+            "Medium": "中",
+            "Large": "大",
             "weekly usage": "每周使用量",
             "Colors": "颜色",
             "Token Stats (Today)": "令牌统计（今日）",
@@ -2635,6 +2705,11 @@ QtObject {
             "Signs in to Claude Code again to refresh the plan and session.": "重新登录 Claude Code 以刷新套餐和会话。"
         },
         "zh_TW": {
+            "Size:": "大小:",
+            "Spacing:": "間距:",
+            "Small": "小",
+            "Medium": "中",
+            "Large": "大",
             "weekly usage": "每週使用量",
             "Colors": "顏色",
             "Token Stats (Today)": "權杖統計（今日）",

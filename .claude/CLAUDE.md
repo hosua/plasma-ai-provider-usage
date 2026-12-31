@@ -24,7 +24,7 @@ The widget is **pure QML** plus one shell script:
 - `contents/ui/usageparse.js` - Parses the runner output, the usage report, the custom endpoint's response and `parseOpenCodeRun()`
 - `contents/scripts/usage_report.sh` - Runs `claude auth status` and `claude -p "/usage"`
 - `contents/scripts/opencode_usage.sh` - Runs `opencode api experimental.usage.limits` for OpenCode Go (`poll`, `poll-quick`, `which`)
-- `contents/ui/CompactView.qml` - Panel (ring / text / bar / segments), Claude and OpenCode groups, primary-provider-only hover reveal
+- `contents/ui/CompactView.qml` - Panel (ring / text / bar / segments), Claude and OpenCode groups, primary-provider-only hover reveal. `panelSize` scales heights only (icon, gauges, numbers; large = gauges as tall as the icon); `panelSpacing` scales gaps
 - `contents/ui/UsageRing.qml` - Progress ring; its `Shape` (CurveRenderer) lives in a `Loader` active only while the ring is visible with size > 0 (avoids Qt 6.8 CurveRenderer not drawing a Shape first laid out hidden)
 - `contents/ui/FullView.qml` - Card popup (the classic popup is in `main.qml`), Claude cards and OpenCode Go card
 - `contents/ui/Tooltip.qml` - Panel hover tooltip (`PlasmoidItem.toolTipItem`): provider sections with icon/name headers, one metric per line, percentage colours matching the meters

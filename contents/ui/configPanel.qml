@@ -27,6 +27,8 @@ KCM.SimpleKCM {
     property string cfg_primaryProvider
     property int cfg_metricsScale
     property int cfg_panelMargin
+    property string cfg_panelSize
+    property string cfg_panelSpacing
     property string cfg_ringCenter
     property int cfg_ringLogoSize
     property bool cfg_showWindowLabels
@@ -203,6 +205,22 @@ KCM.SimpleKCM {
                 text: Math.round(cfg_metricsScale) + "%"
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 3
             }
+        }
+
+        QQC2.ComboBox {
+            readonly property var values: ["small", "medium", "large"]
+            Kirigami.FormData.label: tr("Size:")
+            model: [tr("Small"), tr("Medium"), tr("Large")]
+            currentIndex: Math.max(0, values.indexOf(cfg_panelSize || "large"))
+            onActivated: function(index) { cfg_panelSize = values[index] }
+        }
+
+        QQC2.ComboBox {
+            readonly property var values: ["small", "medium", "large"]
+            Kirigami.FormData.label: tr("Spacing:")
+            model: [tr("Small"), tr("Medium"), tr("Large")]
+            currentIndex: Math.max(0, values.indexOf(cfg_panelSpacing || "large"))
+            onActivated: function(index) { cfg_panelSpacing = values[index] }
         }
 
         RowLayout {
