@@ -66,8 +66,8 @@
             <label>Show weekly (7day) usage in panel</label>
             <default>true</default>
         </entry>
-        <entry name="showModelLimits" type="String">
-            <label>Comma-separated list of model names to show in panel (from API limits)</label>
+        <entry name="hideModelLimits" type="String">
+            <label>Comma-separated model limits (from the usage report) the user has hidden</label>
             <default></default>
         </entry>
         <entry name="quickLinks" type="String">

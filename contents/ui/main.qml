@@ -44,36 +44,31 @@ PlasmoidItem {
     property var modelLimits: []
     property var parsedQuickLinks: []
 
+    // Model limits show whenever Claude reports them; hideModelLimits holds
+    // the labels the user unticked on the Panel tab.
     function isModelShownInPanel(modelLabel) {
-        var shown = (Plasmoid.configuration.showModelLimits || "").toString()
-        if (!shown) return false
-        var list = shown.split(",")
+        var list = (Plasmoid.configuration.hideModelLimits || "").toString().split(",")
         for (var i = 0; i < list.length; i++) {
-            if (list[i].trim() === modelLabel) return true
+            if (list[i].trim() === modelLabel) return false
         }
-        return false
+        return true
     }
 
     // Old-shaped modelUsage rows use modelDisplayName(key) (e.g. "Fable 5")
-    // while showModelLimits stores the modelLimits label ("Fable"). Match the
-    // same names the Panel checkboxes use so a checked model is not hidden.
+    // while hideModelLimits stores the modelLimits label ("Fable").
     function isModelUsageShown(entry) {
         if (!entry) return false
-        var name = String(entry.name || "")
-        var key = String(entry.key || "")
-        if (root.isModelShownInPanel(name)) return true
-        var lowerName = name.toLowerCase()
-        var lowerKey = key.toLowerCase()
-        var list = (Plasmoid.configuration.showModelLimits || "").toString().split(",")
+        var lowerName = String(entry.name || "").toLowerCase()
+        var lowerKey = String(entry.key || "").toLowerCase()
+        var list = (Plasmoid.configuration.hideModelLimits || "").toString().split(",")
         for (var i = 0; i < list.length; i++) {
-            var label = list[i].trim()
+            var label = list[i].trim().toLowerCase()
             if (label === "") continue
-            var lowerLabel = label.toLowerCase()
-            if (lowerLabel === lowerKey || lowerLabel === lowerName
-                    || lowerName.indexOf(lowerLabel + " ") === 0)
-                return true
+            if (label === lowerKey || label === lowerName
+                    || lowerName.indexOf(label + " ") === 0)
+                return false
         }
-        return false
+        return true
     }
 
     function reloadQuickLinks() {
@@ -3083,10 +3078,9 @@ PlasmoidItem {
         updateChecker.connectSource("curl -sS" + curlProxyArg() + " --max-time 10 https://registry.npmjs.org/@anthropic-ai/claude-code/latest 2>/dev/null")
     }
 
-    // Reset countdown for a model limit, only when it differs from the weekly reset
+    // Reset countdown for a model limit
     function limitResetNote(entry) {
         if (!entry || !entry.resetsAt) return ""
-        if (root.weeklyResetTime && Math.abs(entry.resetsAt - root.weeklyResetTime.getTime()) < 60000) return ""
         void(root.nowTick)
         return formatTimeRemaining(new Date(entry.resetsAt))
     }

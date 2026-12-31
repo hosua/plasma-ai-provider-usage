@@ -18,7 +18,7 @@ KCM.SimpleKCM {
     property string cfg_panelStyle
     property bool cfg_showSession
     property bool cfg_showWeekly
-    property string cfg_showModelLimits
+    property string cfg_hideModelLimits
     property bool cfg_opencodeShowRolling
     property bool cfg_opencodeShowWeekly
     property bool cfg_opencodeShowMonthly
@@ -56,17 +56,20 @@ KCM.SimpleKCM {
 
     function tr(text) { return trans.tr(text); }
 
+    function hiddenModels() {
+        return (cfg_hideModelLimits || "").toString().split(",").filter(function(s) { return s.trim() !== "" })
+    }
+
     function isModelEnabled(name) {
-        var list = (cfg_showModelLimits || "").toString().split(",").filter(function(s) { return s.trim() !== "" })
-        return list.indexOf(name) >= 0
+        return hiddenModels().indexOf(name) < 0
     }
 
     function setModelEnabled(name, enabled) {
-        var list = (cfg_showModelLimits || "").toString().split(",").filter(function(s) { return s.trim() !== "" })
+        var list = hiddenModels()
         var idx = list.indexOf(name)
-        if (enabled && idx < 0) list.push(name)
-        else if (!enabled && idx >= 0) list.splice(idx, 1)
-        cfg_showModelLimits = list.join(",")
+        if (!enabled && idx < 0) list.push(name)
+        else if (enabled && idx >= 0) list.splice(idx, 1)
+        cfg_hideModelLimits = list.join(",")
     }
 
     Kirigami.FormLayout {

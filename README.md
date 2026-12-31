@@ -72,7 +72,7 @@ kpackagetool6 -t Plasma/Applet -i claude-usage-widget.plasmoid
 Right-click the widget and select **Configure...** to open the settings. They are grouped into tabs:
 
 - **General**: language, global refresh interval, notifications, update checks, service status, colors, visibility when a provider is not running
-- **Panel**: style, per-meter checkboxes grouped by provider (**Claude**: Session, Weekly and the model-limit checkboxes; **OpenCode**: Rolling (5h), Weekly, Monthly), layout, primary-provider-only mode (show only Claude or only OpenCode in the panel and reveal the other provider on hover or while the popup is open; falls back to a provider with usage if the primary has none or is process-hidden), metrics size, margin, ring center and logo size, window labels, shared panel icon
+- **Panel**: style, per-meter checkboxes grouped by provider (**Claude**: Session, Weekly and the model-limit checkboxes, ticked by default; **OpenCode**: Rolling (5h), Weekly, Monthly), layout, primary-provider-only mode (show only Claude or only OpenCode in the panel and reveal the other provider on hover or while the popup is open; falls back to a provider with usage if the primary has none or is process-hidden), metrics size, margin, ring center and logo size, window labels, shared panel icon
 - **Popup**: card or classic style, scrolling, desktop background opacity, card order, quick links
 - **Account**: Claude config folder, custom usage endpoint, proxy
 

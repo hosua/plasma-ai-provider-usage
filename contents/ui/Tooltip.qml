@@ -59,8 +59,6 @@ Item {
         return quotaResetNoteFromRemaining(remainingText(resetTime))
     }
 
-    // Same rule as root.limitResetNote(): model limits only show their own
-    // reset when it differs from the weekly reset.
     function modelResetNote(entry) {
         return quotaResetNoteFromRemaining(root.limitResetNote(entry))
     }
@@ -104,8 +102,9 @@ Item {
         SubLabel { text: line.labelText }
         SubLabel { text: line.valueText; color: line.valueColor }
         SubLabel { visible: line.suffixText.length > 0; text: line.suffixText }
+        // Always laid out, even when empty: it takes the spare width, so the
+        // label and value are not pushed apart.
         SubLabel {
-            visible: line.noteText.length > 0
             text: line.noteText
             wrapMode: Text.Wrap
             Layout.fillWidth: true

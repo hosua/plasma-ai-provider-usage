@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Per-model weekly limits (e.g. Fable) now show in the panel, popup and tooltip as soon as Claude reports them, without ticking a setting first. Unticking a model on the Panel tab hides it (`hideModelLimits` replaces `showModelLimits`).
+- Model limit rows always show their reset countdown, also when it matches the weekly reset, and a tooltip row without a countdown no longer spreads its label and value apart.
+
 ### Changed
 
 - **Popup layout**: the OpenCode Go card is now a card in the popup order, above the 7-day trend and the CLI versions, which are at the bottom. It can be moved or hidden on the Popup tab; a saved order without it gets it in that place. Its **Usage page** button moved into the card header.
