@@ -277,6 +277,7 @@ claude-usage-widget/
 │   │   ├── configAccount.qml  # Settings: Account tab
 │   │   └── Translations.qml   # i18n (15 languages)
 │   └── icons/
+│       ├── claude-usage-widget.svg # Widget icon (AI sparkle in a gauge)
 │       ├── claude.svg         # Claude logo (orange)
 │       ├── claude-tile.svg    # Claude tile icon
 │       ├── opencode.svg       # OpenCode logo

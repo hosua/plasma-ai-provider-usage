@@ -29,9 +29,24 @@ Item {
 
     // Qt 6.8's CurveRenderer can leave the Shape undrawn if it was first laid
     // out while hidden (e.g. the OpenCode rings, which only become visible
-    // after the first poll) or at size 0. Create the Shape only when the ring
-    // is visible and has a real size; Claude's always-visible rings render the
-    // same as before.
+    // after the first poll) or at size 0, and keeps painting the geometry of
+    // its first size after a resize (the panel shrinks rings after a fresh
+    // start). Create the Shape only when the ring is visible and has a real
+    // size, and recreate it after a resize, once per burst of changes.
+    property bool shapeStale: false
+
+    function refreshShape() {
+        shapeStale = false
+    }
+
+    function invalidateShape() {
+        shapeStale = true
+        Qt.callLater(ring.refreshShape)
+    }
+
+    onWidthChanged: invalidateShape()
+    onHeightChanged: invalidateShape()
+
     Component {
         id: shapeComponent
 
@@ -76,7 +91,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: ring.visible && ring.width > 0 && ring.height > 0
+        active: ring.visible && ring.width > 0 && ring.height > 0 && !ring.shapeStale
         sourceComponent: shapeComponent
     }
 

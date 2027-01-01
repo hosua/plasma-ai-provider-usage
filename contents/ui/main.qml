@@ -1447,7 +1447,8 @@ PlasmoidItem {
         opacity: root.desktopHidden ? 0 : 1
         enabled: !root.desktopHidden
 
-        readonly property bool classicScrollable: Plasmoid.configuration.scrollableContent === true
+        // Applies to both popup styles.
+        readonly property bool scrollable: Plasmoid.configuration.scrollableContent === true
 
         property var classicCardOrder: []
 
@@ -1497,16 +1498,24 @@ PlasmoidItem {
         // maximum alone can shrink the popup but can never grow it, and it
         // settles on the minimum instead of the target. Collapsing the range
         // to a single value for the duration leaves no room to settle short.
+        //
+        // A scrollable popup is sized by the user, so content changes never
+        // clamp its height: while providers are still loading the target is
+        // small, and the popup would shrink for good (Plasma saves the size).
+        // In the panel its minimum is also floored, so that an already saved
+        // tiny size recovers and the cards stay visible.
         Layout.minimumWidth: styleSwitchPin.running ? targetWidth : (root.useCardPopup
             ? (cardLoader.item ? cardLoader.item.Layout.minimumWidth : Kirigami.Units.gridUnit * 16)
             : Kirigami.Units.gridUnit * 14)
-        Layout.minimumHeight: styleSwitchPin.running ? targetHeight : (root.useCardPopup
-            ? (cardLoader.item ? cardLoader.item.Layout.minimumHeight : Kirigami.Units.gridUnit * 16)
-            : fullRepItem.classicScrollable ? Kirigami.Units.gridUnit * 4 : Math.min(classicColumn.implicitHeight + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 24))
+        Layout.minimumHeight: styleSwitchPin.running ? targetHeight
+            : (fullRepItem.scrollable && root.isOnPanel) ? Math.min(targetHeight, Kirigami.Units.gridUnit * 16)
+            : root.useCardPopup
+                ? (cardLoader.item ? cardLoader.item.Layout.minimumHeight : Kirigami.Units.gridUnit * 16)
+                : fullRepItem.scrollable ? Kirigami.Units.gridUnit * 4 : Math.min(classicColumn.implicitHeight + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 24)
         Layout.preferredWidth: targetWidth
         Layout.preferredHeight: targetHeight
         Layout.maximumWidth: resizeForcer.running ? targetWidth : -1
-        Layout.maximumHeight: resizeForcer.running ? targetHeight : -1
+        Layout.maximumHeight: styleSwitchPin.running || (resizeForcer.running && !fullRepItem.scrollable) ? targetHeight : -1
 
         onTargetWidthChanged: resizeForcer.restart()
         onTargetHeightChanged: resizeForcer.restart()
@@ -1517,8 +1526,9 @@ PlasmoidItem {
         }
 
         // The minimum is pinned only right after a style switch; ordinary
-        // content changes keep the max-only clamp so a manually resized
-        // (e.g. scrollable) popup is never grown back to the full target.
+        // content changes keep the max-only clamp (none for the height of a
+        // scrollable popup) so a manually resized popup is never grown back
+        // to the full target.
         Timer {
             id: styleSwitchPin
             interval: 150
@@ -2247,7 +2257,7 @@ PlasmoidItem {
                     Flickable {
                         id: classicFlickable
                         Layout.fillWidth: true
-                        Layout.fillHeight: fullRepItem.classicScrollable
+                        Layout.fillHeight: fullRepItem.scrollable
                         Layout.preferredHeight: classicScrollContent.implicitHeight
                         contentHeight: classicScrollContent.implicitHeight
                         clip: true
