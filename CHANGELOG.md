@@ -15,9 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Large (the default) makes the Segments and Bar gauges as tall as the icon.
 - Segments style: unused parts are white (the theme's text colour) and each segment fills gradually with its 20% step instead of lighting all at once. With Show remaining the colours invert, so the white part is what is left and the status colour is what has been used.
+- New widget icon: a generic AI sparkle inside a usage gauge instead of the Claude logo.
 
 ### Fixed
 
+- With "Scrollable content" on, the panel popup no longer collapses to its header and footer: loading content does not shrink it any more, and in a panel it keeps a minimum height that shows the cards. A popup already saved at such a size recovers by itself.
+- Ring style: rings no longer overlap after Plasma starts with a smaller panel size; the arcs are redrawn when the ring is resized.
 - Per-model weekly limits (e.g. Fable) now show in the panel, popup and tooltip as soon as Claude reports them, without ticking a setting first. Unticking a model on the Panel tab hides it (`hideModelLimits` replaces `showModelLimits`).
 - Model limit rows always show their reset countdown, also when it matches the weekly reset, and a tooltip row without a countdown no longer spreads its label and value apart.
 

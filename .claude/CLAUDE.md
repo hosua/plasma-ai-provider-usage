@@ -31,6 +31,7 @@ The widget is **pure QML** plus one shell script:
 - `contents/ui/config*.qml` - Settings tabs (General, Panel, Popup, Account); `contents/config/config.qml` lists them
 - `contents/ui/CacheStore.qml` - Usage cache in LocalStorage
 - `contents/ui/Translations.qml` - All UI strings, 15 languages
+- `contents/icons/claude-usage-widget.svg` - Widget icon (generic AI sparkle in a gauge); copied to the user's hicolor theme at load
 - `contents/icons/claude.svg` - Claude logo (orange #D97757)
 - `contents/icons/opencode.svg`, `opencode-tile.svg` - OpenCode panel/ring icons
 - `tests/` - `parse_test.qml`, `runner_test.sh` (with `fake-claude.sh` and `opencode_runner_test.sh`/`fake-opencode.sh`)
